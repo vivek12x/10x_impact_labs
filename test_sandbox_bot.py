@@ -56,7 +56,7 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT count(*) FROM inbox").fetchone()[0],1)
         self.assertEqual(json.loads(self.latest(db)["payload"])["Body"],data["Body"])
 
-    @patch("programme.classify",side_effect=OSError)
+    @patch("report.classify",side_effect=OSError)
     def test_reporting(self,_):
         bot.store(self.data(1,"15 attended"),"2026-12-10")
         bot.store(self.data(2,"20 attended"),"2027-01-02")
@@ -75,7 +75,7 @@ class SandboxTests(unittest.TestCase):
         self.assertNotIn("15 attended",result)
         self.assertEqual(bot.command("gimme the glance of the messages which i have sent"),"report")
 
-    @patch("programme.classify",side_effect=OSError)
+    @patch("report.classify",side_effect=OSError)
     @patch("sandbox_bot.fetch_media",return_value=b"activity,count\ntraining,15")
     def test_file_and_pdf(self,*_):
         db=self.db()

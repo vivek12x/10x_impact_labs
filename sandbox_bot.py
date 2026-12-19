@@ -20,8 +20,7 @@ from twilio.request_validator import RequestValidator
 from twilio.rest import Client
 from twilio.http.http_client import TwilioHttpClient
 
-from bot import pdf_bytes
-from programme import programme_report
+from report import pdf_bytes, programme_report
 
 ROOT = Path(__file__).parent / ".impact-data"
 DB = ROOT / "sandbox.db"
@@ -152,14 +151,14 @@ def generate(db, row):
     checks = []
     ai_used = False
     for i,chunk in enumerate(chunks,1):
-        grouped = programme_report(chunk,period)
-        if "unavailable" in grouped[0][-1]:
+        grouped, warnings, classified = programme_report(chunk)
+        if not classified:
             checks.append("AI unavailable for some notes. Original statements shown.")
         else:
             ai_used = True
-        for title,*lines in grouped[1:-1]:
+        for title,*lines in grouped:
             sections.append((f"Part {i} / {title}" if len(chunks)>1 else title,*lines))
-        checks.extend(grouped[-1][1:])
+        checks.extend(warnings)
     if ai_used:
         sections[0] += ("Field statements grouped by local AI. Check the cited notes.",)
     if files:
@@ -174,7 +173,7 @@ def reply(db,row):
     if row["kind"]=="help":
         return ("Impact Analysis | Use fictional data only. Send field updates or CSV files. "
                 "Try report, summary, report this month, report 2026-05 or PDF. "
-                "Messages stay on this Mac. Files other than CSV/TXT need captions.")
+                "Updates are stored locally. Files other than CSV/TXT need captions.")
     if row["kind"]!="update":
         return generate(db,row)
     payload=json.loads(row["payload"])
