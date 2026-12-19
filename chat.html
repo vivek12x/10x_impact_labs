@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hillpath · Chat preview</title>
+<title>Impact Analysis · Chat preview</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#183e37;background:#efece2;font:16px/1.48 system-ui}
@@ -23,7 +23,7 @@ a{color:#075646}
 @media(max-width:550px){nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}}
 </style>
 <main>
-<header><strong>Hillpath · Field assistant</strong><small>Local WhatsApp preview · No messages sent · Fictional data only</small></header>
+<header><strong>Impact Analysis · Field assistant</strong><small>Local WhatsApp preview · No messages sent · Fictional data only</small></header>
 <div id="log" role="log" aria-label="Conversation">
 <p>Who is working three months after graduation?
 
@@ -59,7 +59,7 @@ async function send(text,register){
   if(res.headers.get('Content-Type')==='application/pdf'){
    const link=document.createElement('a')
    link.href=URL.createObjectURL(await res.blob())
-   link.download='Hillpath.pdf'
+   link.download='Impact-Analysis.pdf'
    link.textContent='Download employment report · PDF'
    response.replaceChildren(link)
   }else response.textContent=await res.text()

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from report import prepare, report, suggest, STATUSES
 
-HELP = """Hillpath • Synthetic data only
+HELP = """Impact Analysis • Synthetic data only
 Attach or paste a CSV register or type sample. Then send a dated update, for example
 2026-04-01 | Y001 | Left my job. Interview tomorrow.
 Commands: review, report, pdf, reset cohort.
@@ -37,10 +37,10 @@ def pdf_bytes(sections):
 
     buffer = io.BytesIO()
     c = Canvas(buffer, pagesize=A4)
-    c.setTitle("Hillpath employment update")
+    c.setTitle("Impact Analysis employment update")
     c.setFillColorRGB(.04,.35,.29)
     c.setFont("Helvetica-Bold",11)
-    c.drawString(46,790,"HILLPATH SKILLS TRUST     /     FICTIONAL SAMPLE")
+    c.drawString(46,790,"IMPACT ANALYSIS     /     FICTIONAL SAMPLE")
     y = 735
     for title, *lines in sections:
         c.setFont("Helvetica-Bold",20 if y == 735 else 15)

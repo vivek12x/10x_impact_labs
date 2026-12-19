@@ -1,4 +1,4 @@
-# Hillpath chat
+# Impact Analysis chat
 
 This extension shares the web app’s parsing, local AI and reporting rules. It keeps a separate in-memory cohort. The preview and Meta adapter run as separate processes and never synchronise data. Use fictional information only.
 

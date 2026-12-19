@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ThreadingTCPServer.allow_reuse_address = True
     with ThreadingTCPServer(("127.0.0.1", 8000), Handler) as server:
-        print("Hillpath running at http://127.0.0.1:8000/", flush=True)
+        print("Impact Analysis running at http://127.0.0.1:8000/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

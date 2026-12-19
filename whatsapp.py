@@ -63,14 +63,14 @@ def send(reply):
         boundary = secrets.token_hex(18)
         parts = []
         for name,data in [('messaging_product',b'whatsapp'),('type',b'application/pdf'),
-                          ('file"; filename="Hillpath.pdf',reply)]:
+                          ('file"; filename="Impact-Analysis.pdf',reply)]:
             part = f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n'
             if data is reply:
                 part += "Content-Type: application/pdf\r\n"
             parts.append(part.encode()+b"\r\n"+data+b"\r\n")
         body = b"".join(parts)+f"--{boundary}--\r\n".encode()
         media = graph(phone+"/media",body,"multipart/form-data; boundary="+boundary)
-        payload.update(type="document",document=dict(id=media["id"],filename="Hillpath.pdf"))
+        payload.update(type="document",document=dict(id=media["id"],filename="Impact-Analysis.pdf"))
     else:
         payload.update(type="text",text=dict(body=reply))
     graph(phone+"/messages",json.dumps(payload).encode())

@@ -1,11 +1,11 @@
-# Hillpath Skills Trust | Three-month employment report
+# Impact Analysis | Three-month employment report
 
 **Phase 4 • System architecture**
 AI Changemaker Cohort 2 · Option 1 · Challenge 3 · Impact reporting
 
 A programme manager needs a one-page answer to two questions. How many graduates reported paid work at the three-month check? Which responses need clarification before the team shares the report?
 
-Hillpath is fictional. Use synthetic records throughout. The proposed workflow combines a placement spreadsheet with pasted field updates. [Company research](phase-1-research.md), [niche comparison](phase-2-research.md) and [product scope](phase-3-product.md) explain the choices. The workflow and timing are assumptions pending user testing.
+Hillpath Skills Trust is the fictional NGO in the Impact Analysis demo. Use synthetic records throughout. The proposed workflow combines a placement spreadsheet with pasted field updates. [Company research](phase-1-research.md), [niche comparison](phase-2-research.md) and [product scope](phase-3-product.md) explain the choices. The workflow and timing are assumptions pending user testing.
 
 ## What the manager sees
 

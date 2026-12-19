@@ -25,6 +25,6 @@ class ServerTest(TestCase):
                         response = conn.getresponse()
                         self.assertEqual(response.status, status)
                         if status == 200:
-                            self.assertIn(b"Hillpath Skills Trust", response.read())
+                            self.assertIn(b"Impact Analysis", response.read())
             finally:
                 server.shutdown()

@@ -1,11 +1,11 @@
-# Hillpath Skills Trust | Three-month employment report
+# Impact Analysis | Three-month employment report
 
 **Project roadmap • Phases 1–9**
 AI Changemaker Cohort 2 · Option 1 · Challenge 3 · Impact reporting
 
 A programme manager needs a one-page answer to two questions. How many graduates reported paid work at the three-month check? Which responses need clarification before the team shares the report?
 
-Hillpath is fictional. Use synthetic records throughout. The proposed workflow combines a placement spreadsheet with pasted field updates. [Company research](phase-1-research.md), [niche comparison](phase-2-research.md) and [product scope](phase-3-product.md) explain the choices. The workflow and timing are assumptions pending user testing.
+Hillpath Skills Trust is the fictional NGO in the Impact Analysis demo. Use synthetic records throughout. The proposed workflow combines a placement spreadsheet with pasted field updates. [Company research](phase-1-research.md), [niche comparison](phase-2-research.md) and [product scope](phase-3-product.md) explain the choices. The workflow and timing are assumptions pending user testing.
 
 ## Phase 1 — Company research · Complete
 
@@ -37,7 +37,7 @@ Build in the following order. Pause after each approved step. Estimates exclude 
 
 | Step | Minutes | Completion check |
 |---|---:|---|
-| 7.1 | 10 | Complete. Run `python3 server.py` and open [Hillpath](http://127.0.0.1:8000/). Run `python3 -m unittest test_server` to check access. |
+| 7.1 | 10 | Complete. Run `python3 server.py` and open [Impact Analysis](http://127.0.0.1:8000/). Run `python3 -m unittest test_server` to check access. |
 | 7.2 | 15 | Build the three views and sample-loading path. |
 | 7.3 | 15 | Parse CSV and notes with row-level feedback. |
 | 7.4 | 20 | Implement eligibility, grouping and arithmetic with tests. |
@@ -60,7 +60,7 @@ The [local app](README.md) supports sample and CSV input, source review, optiona
 
 ## Phase 9 — Submission materials · Complete
 
-[Screen recording](submission/Hillpath.mp4) · [One-page reflection](submission/Hillpath-reflection.pdf) · [Example report](submission/sample-report.pdf)
+[Screen recording](submission/Impact-Analysis.mp4) · [One-page reflection](submission/Impact-Analysis-reflection.pdf) · [Example report](submission/sample-report.pdf)
 
 The materials are ready for review. The external form has not been submitted.
 
