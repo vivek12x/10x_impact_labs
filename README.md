@@ -1,5 +1,7 @@
 # Impact Analysis
 
+**[Twilio WhatsApp Sandbox setup](TWILIO.md)** · Persistent SQLite storage, local AI and report delivery.
+
 A three-month employment report for a fictional rural skills programme. Use synthetic data only.
 
 Run `python3 -B server.py` with Python 3.11 or newer, then open [Impact Analysis](http://127.0.0.1:8000/). Stop the server with Ctrl+C. No Python packages are needed.
@@ -11,7 +13,7 @@ Run `python3 -B server.py` with Python 3.11 or newer, then open [Impact Analysis
 
 Changes are temporary. Refreshing clears decisions. The model can misread context. Multiple substantive notes or an interview trigger conservative review even when the answer seems clear. The report measures self-reported status at follow-up, never continuous retention.
 
-Run `python3 -B -m unittest` and `python3 samples/check.py` for local checks. See the [roadmap](PLAN.md) and [evaluation cases](phase-5-evaluation.md).
+After installing the bot requirements, run `.venv/bin/python -B -m unittest` and `python3 samples/check.py` for local checks. See the [roadmap](PLAN.md) and [evaluation cases](phase-5-evaluation.md).
 
 ## Round 2 materials
 
