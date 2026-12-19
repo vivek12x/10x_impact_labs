@@ -31,13 +31,13 @@ Prepare 20 fictional records, dated field updates and a separate answer key. Che
 
 Open the [interactive preview](phase-6-design.html) locally. Choose Review sample, add the fictional reply, select Out of work and preview the report. Coverage should rise from 80% to 85% while the share reporting work stays at 60%. The file inputs and AI states are illustrative. Only Y001 is editable. Chrome checks covered the correction, 375px screen width and one-page A4 output.
 
-## Phase 7 — Implementation · Next
+## Phase 7 — Implementation · In progress
 
 Build in the following order. Pause after each approved step. Estimates exclude review pauses and model setup.
 
 | Step | Minutes | Completion check |
 |---|---:|---|
-| 7.1 | 10 | Start a loopback server and load the page. |
+| 7.1 | 10 | Complete. Run `python3 server.py` and open [Hillpath](http://127.0.0.1:8000/). Run `python3 -m unittest test_server` to check access. |
 | 7.2 | 15 | Build the three views and sample-loading path. |
 | 7.3 | 15 | Parse CSV and notes with row-level feedback. |
 | 7.4 | 20 | Implement eligibility, grouping and arithmetic with tests. |
