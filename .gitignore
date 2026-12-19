@@ -1,0 +1,6 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+AGENTS.md
+Welcome to Round 2*.pdf
