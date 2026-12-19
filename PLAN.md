@@ -72,3 +72,7 @@ Outside scope are live messaging integrations, document authentication, user acc
 ## Time budget
 
 The original 220-minute estimate covers sample preparation (20), design (15), implementation (135), testing (30) and submission (20). The assignment suggests three to four hours overall. These are estimates, with research time excluded.
+
+## WhatsApp extension
+
+[Chat workflow and activation](WHATSAPP.md). Local preview and simulated webhook checks complete. Live Meta delivery pending configuration.

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hillpath · Chat preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#183e37;background:#efece2;font:16px/1.48 system-ui}
+main{margin:auto;max-width:760px;background:#faf9f4;height:100dvh;display:flex;flex-direction:column;box-shadow:0 0 60px #13342a12}
+header{background:#104e42;color:white;padding:18px 24px}
+header strong{font:26px Georgia}small{display:block;color:#d9f6e7}
+#log{min-height:120px;overflow:auto;flex:1;padding:12px 5%;background:radial-gradient(#d6e0d5 1px,transparent 1px) 0 0/19px 19px}
+p{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dbe4dc;background:white;max-width:90%;width:fit-content;padding:13px 17px;border-radius:3px 18px 18px;box-shadow:0 2px 6px #19332908}
+.me{background:#d8f4dd;margin-left:auto;border-radius:18px 3px 18px 18px}
+nav,form{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap}
+form{padding-top:0}
+button,input{font:inherit;border:1px solid #bed0c5;background:white;color:inherit;min-height:44px;padding:8px 14px;border-radius:22px}
+button{cursor:pointer;font-weight:600;font-size:14px}button:disabled{opacity:.5}
+input{flex:1;min-width:130px}
+form button{background:#0a624f;color:white}
+a{color:#075646}
+:focus-visible{outline:3px solid #cf6800}
+@media(max-width:550px){nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}}
+</style>
+<main>
+<header><strong>Hillpath · Field assistant</strong><small>Local WhatsApp preview · No messages sent · Fictional data only</small></header>
+<div id="log" role="log" aria-label="Conversation">
+<p>Who is working three months after graduation?
+
+Load the January sample or attach a fictional CSV. Then send a field update or choose Review.
+
+This preview keeps one cohort in memory. Reset clears it.</p>
+</div>
+<nav aria-label="Quick replies">
+<button data-text="sample">Sample</button><button id="upload">CSV ↑</button>
+<button data-text="review">Review</button><button data-text="confirm">Confirm</button>
+<button data-text="report">Report</button><button data-text="pdf">PDF ↓</button><button id="reset">Reset</button>
+</nav>
+<form><input type="file" id="file" accept=".csv" hidden><input id="message" aria-label="Message" placeholder="Type an update or help" autocomplete="off" required><button>Send</button></form>
+</main>
+<script>
+const log=document.querySelector('#log'), message=document.querySelector('#message'), file=document.querySelector('#file')
+function bubble(text,me=false){
+ const p=document.createElement('p')
+ p.textContent=text
+ if(me)p.className='me'
+ log.append(p)
+ log.scrollTop=log.scrollHeight
+ return p
+}
+async function send(text,register){
+ const controls=document.querySelectorAll('button,input')
+ controls.forEach(el=>el.disabled=true)
+ bubble(register===undefined?text:'CSV · '+text,true)
+ const response=bubble('Checking locally…')
+ try{
+  const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(register===undefined?{text}:{register})})
+  if(!res.ok)throw Error('Could not process this input. Check the file and try again.')
+  if(res.headers.get('Content-Type')==='application/pdf'){
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(await res.blob())
+   link.download='Hillpath.pdf'
+   link.textContent='Download employment report · PDF'
+   response.replaceChildren(link)
+  }else response.textContent=await res.text()
+ }catch(error){response.textContent=error.message}
+ controls.forEach(el=>el.disabled=false)
+ log.scrollTop=log.scrollHeight
+ message.focus()
+}
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ if(message.value.trim())send(message.value)
+ message.value=''
+}
+document.querySelectorAll('[data-text]').forEach(b=>b.onclick=()=>send(b.dataset.text))
+document.querySelector('#upload').onclick=()=>file.click()
+file.onchange=async()=>{
+ const selected=file.files[0]
+ if(!selected)return
+ file.value=''
+ if(selected.size>100000)return bubble('Choose a CSV under 100 KB.')
+ try{await send(selected.name,new TextDecoder('utf-8',{fatal:true}).decode(await selected.arrayBuffer()))}
+ catch{bubble('Choose a UTF-8 CSV.')}
+}
+document.querySelector('#reset').onclick=()=>{
+ if(confirm('Clear all decisions and messages for this cohort?')){
+  log.querySelectorAll('a').forEach(a=>URL.revokeObjectURL(a.href))
+  log.replaceChildren()
+  send('reset cohort')
+ }
+}
+</script></html>

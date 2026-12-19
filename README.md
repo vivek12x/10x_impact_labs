@@ -21,3 +21,7 @@ Run `python3 -B -m unittest` and `python3 samples/check.py` for local checks. Se
 - [Verification results and limitations](phase-8-testing.md)
 
 The PDF shows the original batch. The demo ends with a fictional follow-up reply that raises coverage from 80% to 85%.
+
+## WhatsApp extension
+
+[Try the local chat](http://127.0.0.1:8001/) or follow the [preview and Meta setup guide](WHATSAPP.md). The browser report and bot keep separate sessions.
