@@ -31,7 +31,7 @@ Prepare 20 fictional records, dated field updates and a separate answer key. Che
 
 Open the [interactive preview](phase-6-design.html) locally. Choose Review sample, add the fictional reply, select Out of work and preview the report. Coverage should rise from 80% to 85% while the share reporting work stays at 60%. The file inputs and AI states are illustrative. Only Y001 is editable. Chrome checks covered the correction, 375px screen width and one-page A4 output.
 
-## Phase 7 — Implementation · In progress
+## Phase 7 — Implementation · Complete
 
 Build in the following order. Pause after each approved step. Estimates exclude review pauses and model setup.
 
@@ -47,7 +47,9 @@ Build in the following order. Pause after each approved step. Estimates exclude 
 | 7.8 | 10 | Print one A4 page with no review details. |
 | 7.9 | 10 | Run the complete sample journey and fix integration issues. |
 
-## Phase 8 — Verification
+The [local app](README.md) supports sample and CSV input, source review, optional local AI and A4 printing. In a Chrome run, the model plus review rules matched all 20 sample status labels. This result covers one fictional batch. The browser check also exercised manual fallback, a new source selection, 375px layout and single-page printing.
+
+## Phase 8 — Verification · Next
 
 - Test quoted CSV fields, duplicate and blank IDs, mixed cohorts, invalid dates, empty input, leading zeroes and dates at days 82, 83, 97 and 98.
 - Test repeated notes, conflicting updates, unknown IDs, a missed call after a clear answer, zero clear responses and a correction that changes the clear-response count. The cohort size must stay fixed.
