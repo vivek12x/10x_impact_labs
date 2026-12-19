@@ -8,6 +8,7 @@ function node(tag, text) {
   return el
 }
 function show(index) {
+  revision++
   document.querySelectorAll('section').forEach((s,i) => s.hidden = i !== index)
   tabs.forEach((t,i) => i === index ? t.setAttribute('aria-current','step') : t.removeAttribute('aria-current'))
   document.body.classList.toggle('printing', index === 2)
@@ -84,6 +85,7 @@ function render() {
       continue
     }
     for (const n of notes) card.append(node('blockquote',n.date+' · Line '+n.line+' · '+n.text))
+    let accept
     const controls = node('div','')
     controls.className = 'row'
     function select(title,options,value,change) {
@@ -92,8 +94,10 @@ function render() {
       for (const [key,text] of options) menu.add(new Option(text,key))
       menu.value = value
       menu.onchange = () => {
+        revision++
         dirty = true
         change(menu.value)
+        if (accept) accept.textContent = 'Apply suggestion'
         progress()
         if ($('filter').checked && !unresolved(d)) render()
       }
@@ -115,8 +119,9 @@ function render() {
       box.className = 'suggestion'
       box.append(node('b','AI suggestion · Line '+match.line+' · '+labels[s.status]+(s.theme?' · '+s.theme:'')),
                  node('p',s.question))
-      const accept = node('button','Apply suggestion')
+      accept = node('button','Apply suggestion')
       accept.onclick = () => {
+        revision++
         dirty = true
         d.line = match.line
         source.value = match.line
@@ -139,7 +144,7 @@ $('ai').onclick = async () => {
   $('mode').textContent = 'Checking notes locally… You can continue reviewing.'
   try {
     const result = await api('/suggest',input)
-    if (current !== batch) return
+    if (current !== batch || tabs[1].disabled) return
     suggestions = result
     $('mode').textContent = Object.keys(result).length+' suggestions. Check each source before applying.'
     render()
@@ -148,17 +153,17 @@ $('ai').onclick = async () => {
   } finally { if (current === batch) $('ai').disabled = false }
 }
 async function preview() {
-  const current = batch
+  const current = ++revision
   try {
     const r = await api('/report',{...input,decisions})
-    if (current !== batch) return
+    if (current !== revision) return
     $('period').textContent = 'Graduated '+batch.cohort+' · Follow-up '+batch.window
     $('share').replaceChildren(node('strong',r.working+' / '+r.total),r.share+'% of cohort reported paid work')
     $('coverage').replaceChildren(node('strong',r.known+' / '+r.total),r.coverage+'% gave clear responses')
-    $('rate').replaceChildren(node('strong',r.known?r.working+' / '+r.known:'N/A'),r.known?r.rate+'% of clear responses reported paid work':'No clear responses')
+    $('rate').replaceChildren(node('strong',r.known?r.working+' / '+r.known:'N/A'),r.known?r.rate+'% of respondents with clear answers reported paid work':'No clear responses')
     $('counts').textContent = r.working+' reported paid work and '+r.out+' reported being out of work. '+r.unknown+' unknown, '+r.unclear+' unclear. '+batch.starts+' job starts recorded. These records cannot establish continuous employment.'+(r.known<r.total?' The full cohort employment rate remains unknown.':'')
     $('themes').textContent = r.themes.length?r.themes.join(', ')+'. Frequency is unknown.':'No barriers approved for reporting.'
-    $('next').textContent = [r.unknown?'Follow up on '+r.unknown+' unknown responses.':'',r.unclear?'Clarify '+r.unclear+' ambiguous responses.':''].join(' ').trim() || 'All statuses reviewed. Schedule the next check-in.'
+    $('next').textContent = [r.unknown?'Follow up on '+r.unknown+' graduates with unknown status.':'',r.unclear?'Clarify employment status for '+r.unclear+(r.unclear===1?' graduate.':' graduates.'):''].join(' ').trim() || 'All statuses reviewed. Schedule the next check-in.'
     show(2)
   } catch(error) { warn(error) }
 }

@@ -23,11 +23,11 @@
 <small id="dates"></small>
 <h1 tabindex="-1">Review the evidence</h1>
 <div class="row"><button id="ai">Suggest with local AI</button><button class="primary" id="preview">Preview report →</button></div>
-<p id="mode" role="status">Review manually or ask Ollama for suggestions. Only your choices count.</p>
+<p id="mode" role="status">Review manually or ask Ollama for suggestions. Unreviewed cases count as unknown.</p>
 <aside><b id="summary" role="status"></b><progress id="progress" aria-label="Clear responses"></progress>
 <label><input type="checkbox" id="filter"> Show only unresolved cases</label></aside>
 <details><summary id="excluded"></summary><div id="issues"></div></details>
-<p>Use explicit current work statements. Leave conflicting answers unclear until resolved. Select a source and approve only documented themes.</p>
+<p>Use explicit current work statements. Leave conflicting answers unclear until resolved. Select a source and approve only documented themes. Unreviewed cases count as unknown.</p>
 <div id="cases"></div>
 <button id="finish" class="primary">Preview report →</button>
 </section>

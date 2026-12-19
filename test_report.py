@@ -51,3 +51,22 @@ class ReportTests(unittest.TestCase):
             else:
                 with self.assertRaises(ValueError):
                     suggest(batch)
+
+    def test_empty_and_quoted(self):
+        for raw in ("", "graduate_id,graduation_date\n"):
+            with self.assertRaises(ValueError):
+                prepare(dict(csv=raw, notes=""))
+        batch = prepare(dict(csv='graduate_id,graduation_date\n"01,2",2026-01-01',
+                             notes="2026-03-25 | 01,2 | Call: paid work"))
+        self.assertEqual(batch["cases"]["01,2"][0]["line"], 1)
+
+    @patch("report.build_opener")
+    def test_conflicting_notes_and_bad_output(self, opener):
+        batch = dict(cases={"002":[dict(line=1,text="Paid work"),dict(line=2,text="No paid job")]})
+        response = opener.return_value.open.return_value.__enter__.return_value
+        response.read.return_value = json.dumps({"response":"invalid"})
+        with self.assertRaises(ValueError):
+            suggest(batch)
+        response.read.return_value = json.dumps({"response":json.dumps({
+            "1":dict(line=1,status="working",question="Still working?")})})
+        self.assertEqual(suggest(batch)[1]["status"], "unclear")
