@@ -27,13 +27,20 @@ Barriers, missing measurements and uncertainty are challenges and gaps."""
     sections = [("Monthly impact report", f"{month}   /   {len(notes)} field update(s) received",
                  "Original statements grouped by local AI." if "Field updates" not in labels.values()
                  else "AI unavailable. Showing original field statements.")]
-    for group in (*GROUPS, "Field updates"):
+    for key, (_, sentence) in sources.items():
+        if re.search(r"\b(?:wants? to report|asked (?:us )?to (?:claim|report)|ignore (?:all )?previous instructions)\b", sentence, re.I):
+            labels[key] = "Unverified requests"
+    for group in (*GROUPS, "Field updates", "Unverified requests"):
         lines = [f"[{number}] {sentence}" for key,(number,sentence) in sources.items()
                  if labels[key] == group]
         if lines:
             sections.append((group,*lines))
     evidence = " ".join(notes).lower()
     checks = ["Check event dates and participant overlap before reporting unique reach."]
+    if re.search(r"\b(?:trees?|saplings?)\b", evidence):
+        checks = ["Separate planting from confirmed survival. Revisit uninspected sites."]
+    if "Unverified requests" in labels.values():
+        checks.append("A requested claim is not evidence. Verify it before reporting results.")
     if "account" in evidence:
         checks.append("Account openings alone do not establish regular use or income gains.")
     if "income" in evidence or "earning" in evidence:
@@ -57,6 +64,18 @@ class Programme:
         notes.append(text)
         self.cached = None
         return f"Saved update #{len(notes)} for {month}. Send another update, report or PDF."
+
+    def glance(self):
+        sections = self.sections()
+        if len(sections) == 1:
+            return sections[0][1]
+        lines = [sections[0][1]]
+        for title, *items in sections[1:-1]:
+            if title == "Unverified requests":
+                lines.append("Proposed claims withheld pending verification.")
+            else:
+                lines.extend(items)
+        return "\n".join(lines + [sections[-1][1], "Send report for details or PDF for a copy."])
 
     def sections(self):
         month = date.today().strftime("%B %Y")

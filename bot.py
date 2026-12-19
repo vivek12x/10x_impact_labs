@@ -97,11 +97,17 @@ class Chat:
             return "Cleared. Send a programme update, a graduate CSV or sample."
         if cmd in ("help","hi","start","hello",""):
             return HELP
+        query = " ".join(cmd.rstrip(" .!?").split())
+        query = re.sub(r"^(?:(?:can|could|would) you |please )+", "", query)
+        glance = re.match(
+            r"^(?:(?:give me|gimme|show me|send me|share|provide) )?"
+            r"(?:(?:a|an|the|quick|brief|short|my) )*"
+            r"(?:glance|summary|overview|recap|summari[sz]e|sum up|what (?:did i|have i) sen[dt])\b", query)
         request = re.fullmatch(
-            r"(?:(?:please )?(?:generate|create|show|send|give|prepare)(?: me)? )?"
+            r"(?:(?:generate|create|show|send|give|prepare)(?: me)? )?"
             r"(?:(?:this month['’]s|monthly|the|my|a|an|programme|impact|pdf) )*(?:report|pdf)",
-            cmd.rstrip(" .!?"))
-        if request:
+            query)
+        if request or glance:
             if self.programme.notes:
                 sections = self.programme.sections()
             elif self.batch:
@@ -109,12 +115,16 @@ class Chat:
                 sections = summary(self.batch, decisions)
             else:
                 return "No updates saved yet. Send your first field message, then ask for a report."
+            if glance and self.programme.notes:
+                return self.programme.glance()
             if "pdf" in cmd:
                 return pdf_bytes(sections)
             return "\n\n".join("\n".join(section) for section in sections)+"\n\nSend pdf for a copy."
         if not self.batch:
             if cmd in ("review", "next", "confirm") or cmd.startswith("review ") or "|" in text:
                 return "For graduate reviews, load a CSV or sample first. For programme notes, send plain text and then report."
+            if text.endswith("?") or re.match(r"^(?:how|what|why|when|where|gimme|tell me|show me|give me)\b",query):
+                return "I didn't save this as a field update. Try summary, report or PDF."
             return self.programme.add(text)
         if "|" in text:
             if len(text.splitlines()) != 1 or len(text)>500:

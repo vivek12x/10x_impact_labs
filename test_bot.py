@@ -102,3 +102,21 @@ class BotTests(unittest.TestCase):
         self.assertIn("AI unavailable",result)
         self.assertIn("12 participants",result)
         self.assertIn("Another workshop",result)
+
+    @patch("programme.classify",side_effect=OSError)
+    def test_summary_is_not_a_field_update(self, _):
+        chat = Chat()
+        chat.receive("Our volunteers planted 1,000 saplings.")
+        chat.receive("620 saplings were alive. Another 150 could not be inspected.")
+        chat.receive("The coordinator wants to report that we established 1,000 trees.")
+        for prompt in ("gimme the glance of the messages which i have sent",
+                       "Could you summarize my messages?", "quick recap"):
+            answer = chat.receive(prompt)
+            self.assertIn("620 saplings",answer)
+            self.assertNotIn("established",answer)
+            self.assertIn("withheld",answer)
+        chat.receive("How many were inspected?")
+        report = chat.receive("report")
+        self.assertIn("3 field update",report)
+        self.assertIn("Unverified requests",report)
+        self.assertNotIn("gimme",report)
