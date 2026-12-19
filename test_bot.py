@@ -120,3 +120,13 @@ class BotTests(unittest.TestCase):
         self.assertIn("3 field update",report)
         self.assertIn("Unverified requests",report)
         self.assertNotIn("gimme",report)
+
+    @patch("whatsapp.build_opener")
+    @patch("whatsapp.ssl.create_default_context")
+    @patch.dict(os.environ,WA_TOKEN="example")
+    @patch("whatsapp.sys.platform","darwin")
+    def test_missing_ca_bundle(self, context, opener):
+        context.return_value.get_ca_certs.return_value = []
+        opener.return_value.open.return_value.__enter__.return_value.read.return_value = b"ok"
+        self.assertEqual(whatsapp.request("https://example.org"), b"ok")
+        context.return_value.load_verify_locations.assert_called_once_with(cafile="/etc/ssl/cert.pem")

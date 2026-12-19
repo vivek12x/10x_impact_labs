@@ -6,6 +6,7 @@ import os
 from importlib.util import find_spec
 import re
 import secrets
+import ssl
 import sys
 from collections import deque
 from http.server import BaseHTTPRequestHandler
@@ -14,7 +15,7 @@ from queue import Queue, Full
 from socketserver import ThreadingTCPServer
 from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import HTTPSHandler, Request, build_opener, HTTPRedirectHandler
 
 from bot import Chat
 
@@ -31,7 +32,12 @@ class NoRedirect(HTTPRedirectHandler):
 
 def request(url, body=None, mime="application/json"):
     headers = {"Authorization":"Bearer "+os.environ["WA_TOKEN"], "Content-Type":mime}
-    with build_opener(NoRedirect()).open(Request(url,body,headers), timeout=25) as response:
+    context = ssl.create_default_context()
+    # Some macOS Python installations omit the default CA bundle.
+    if sys.platform == "darwin" and not context.get_ca_certs():
+        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    opener = build_opener(NoRedirect(), HTTPSHandler(context=context))
+    with opener.open(Request(url,body,headers), timeout=25) as response:
         data = response.read(1000001)
         if len(data)>1000000:
             raise ValueError("Response too large")
