@@ -14,6 +14,7 @@ from pathlib import Path
 from queue import Queue, Full
 from socketserver import ThreadingTCPServer
 from threading import Lock, Thread
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPSHandler, Request, build_opener, HTTPRedirectHandler
 
@@ -98,6 +99,13 @@ def process_events():
                 else:
                     reply = "Send a text update or a CSV register."
                 send(reply)
+                print("Reply accepted by Meta", flush=True)
+            except HTTPError as error:
+                try:
+                    code = json.load(error)["error"]["code"]
+                except (OSError, ValueError, KeyError, TypeError):
+                    code = None
+                print("Meta request failed", error.code, code if type(code) is int else "unknown", flush=True)
             except Exception as error:
                 # Do not log incoming notes, tokens or media URLs.
                 print("Message failed:",type(error).__name__,flush=True)
@@ -167,6 +175,12 @@ class Handler(BaseHTTPRequestHandler):
                 messages = list(incoming(data))
                 if messages:
                     events.put_nowait(messages)
+                    print("Verified messages queued:", len(messages), flush=True)
+                for entry in data["entry"]:
+                    for change in entry["changes"]:
+                        for status in change["value"].get("statuses", []):
+                            if status.get("recipient_id") == os.environ["WA_SENDER"] and status.get("status") in ("sent","delivered","read","failed"):
+                                print("Reply status:", status["status"], flush=True)
                 return self.reply("OK")
             text, register = data.get("text",""),data.get("register")
             if not isinstance(text,str) or (register is not None and not isinstance(register,str)):
