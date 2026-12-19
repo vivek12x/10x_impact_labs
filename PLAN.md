@@ -27,11 +27,11 @@ Set the data contract, local processing boundaries, AI review rules and metric d
 
 Prepare 20 fictional records, dated field updates and a separate answer key. Check that duplicates and excluded notes cannot change the expected counts. [Sample guide and evaluation](phase-5-evaluation.md)
 
-## Phase 6 — Interface design · Next
+## Phase 6 — Interface design · Complete
 
-Sketch the sample loader, CSV and notes inputs, evidence review and A4 preview. Include keyboard navigation, empty states, validation messages and manual fallback. Confirm a manager can find and correct an unclear case.
+Open the [interactive preview](phase-6-design.html) locally. Choose Review sample, add the fictional reply, select Out of work and preview the report. Coverage should rise from 80% to 85% while the share reporting work stays at 60%. The file inputs and AI states are illustrative. Only Y001 is editable. Chrome checks covered the correction, 375px screen width and one-page A4 output.
 
-## Phase 7 — Implementation
+## Phase 7 — Implementation · Next
 
 Build in the following order. Pause after each approved step. Estimates exclude review pauses and model setup.
 

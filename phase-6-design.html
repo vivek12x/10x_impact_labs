@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hillpath · Employment follow-up</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ee;color:#143f37;font:16px/1.55 system-ui,sans-serif}
+header,nav,main{width:min(940px,92%);margin:auto}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:28px 0;font-size:19px}header b:before{content:"◒";font-size:28px;margin-right:10px;color:#087363}
+small,.tag{font:600 12px/1.5 system-ui;letter-spacing:1.4px;text-transform:uppercase}
+nav{border-bottom:1px solid #bccbc4;justify-content:flex-start;gap:4px}
+button,select{font:inherit;font-weight:600;padding:12px 18px;cursor:pointer;border:1px solid #aabcb6;border-radius:8px;background:white;color:inherit}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0}
+nav [aria-current]{border-color:#007361;color:#006653}
+button:hover,summary:hover{background:#e2eee7}.primary{color:white;background:#095d50}.primary:hover{background:#123f38}
+:focus-visible{outline:3px solid #ad5000;outline-offset:3px}
+main{padding:36px 0 70px}h1{font:normal clamp(32px,5vw,48px)/1.12 Georgia;margin:10px 0 18px;letter-spacing:-1px}
+h2{font-size:19px;margin:0 0 8px}p{margin:8px 0 18px}
+article,aside{padding:clamp(18px,4vw,34px);background:white;border:1px solid #d2dcd4;border-radius:16px;margin:20px 0}
+aside{background:#deeee5;border:0}.alert,.tag{background:#fff0d1;color:#723909;padding:12px;border-radius:8px}
+.tag{padding:5px 10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+label{display:block;font-weight:600}textarea,input[type=file]{width:100%;margin:10px 0;font:inherit;padding:14px;border:1px dashed #809f94;border-radius:8px;background:#fafbf8;color:inherit}
+textarea{resize:vertical}summary{cursor:pointer;padding:12px 0;font-weight:600}details{border-top:1px solid #cfdbd4;margin:14px 0}
+blockquote{margin:20px 0;padding:0 18px;border-left:4px solid #cb8031;font:23px/1.4 Georgia}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0}.stats div{border-top:2px solid #387866;padding-top:12px}
+strong{display:block;font:40px Georgia}#paper{max-width:794px;margin:0 auto 20px;padding:5%}
+#paper h2{margin-top:26px}#paper footer{border-top:1px solid #abc1b7;padding-top:15px;font-size:14px}
+@media(max-width:620px){.grid,.stats{grid-template-columns:1fr}nav button{font-size:14px;padding:10px 6px}select{max-width:100%}}
+@page{size:A4;margin:18mm}
+@media print{body{background:white;color:black;font-size:11pt}header,nav,.actions{display:none}main,#paper{width:100%;padding:0;margin:0;border:0}.stats{grid-template-columns:repeat(3,1fr)}}
+</style>
+<header><b>Hillpath Skills Trust</b><small>Design preview · Fictional data</small></header>
+<nav aria-label="Report steps"><button aria-current="step">1. Records</button><button>2. Review</button><button>3. Report</button></nav>
+<main>
+<section>
+<small>Three-month follow-up</small>
+<h1 tabindex="-1">Gather your records</h1>
+<p>Combine one graduating batch with dated call notes and messages.</p>
+<aside class="row"><div><h2>Try the January cohort</h2>20 graduates · 25 updates · 25 Mar – 8 Apr 2026</div><button class="primary" id="sample">Review sample →</button></aside>
+<article>
+<div class="grid">
+<div><label for="file">Graduate register</label><input id="file" type="file" accept=".csv" disabled>CSV with graduate ID, graduation date and optional job start date.</div>
+<div><label for="notes">Field updates</label><textarea id="notes" rows="3" disabled placeholder="2026-04-01 | Y001 | Call notes"></textarea>One dated message per line.</div>
+</div>
+<p>Inputs are illustrative. This preview only uses the fictional sample. Refreshing resets edits.</p>
+<details><summary>Example of a file error</summary><p class="alert">Row 8 repeats Y003 from row 4. Check the ID or remove the duplicate before continuing.</p></details>
+</article>
+</section>
+<section hidden>
+<small>January cohort · 25 Mar – 8 Apr 2026</small>
+<h1 tabindex="-1">Review the evidence</h1>
+<div class="row"><span id="summary" role="status"></span><label><input type="checkbox" id="manual"> Simulate manual mode</label></div>
+<p id="mode" aria-live="polite">Sample suggestion only. Check the message before changing a status.</p>
+<article>
+<div class="row"><b>Y001 · 1 April · WhatsApp · Line 13</b><span class="tag" id="badge">Unclear</span></div>
+<blockquote>Left the first job. Interview tomorrow.</blockquote>
+<p>An interview leaves current employment unclear. Ask whether the graduate has paid work today.</p>
+<label><input type="checkbox" id="extra"> Add a fictional reply from 3 April</label>
+<p id="reply" hidden>“I have no paid work today.”</p>
+<div class="row"><label for="decision">Reviewed status</label><select id="decision"><option>Unclear</option><option disabled>Out of work</option></select></div>
+<p id="hint">Add the reply to enable the supported correction.</p>
+</article>
+<details><summary>3 unsuccessful contacts</summary>Y006 · 27 Mar · Unreachable<br>Y014 · 1 Apr · No answer<br>Y020 · 6 Apr · Phone off</details>
+<details><summary>4 updates excluded or repeated</summary>Lines 1 and 25 fall outside the window. Line 23 has an unknown ID. Line 8 repeats line 7.</details>
+<div class="row"><span>16 other decisions are fixed in this preview.</span><button class="primary" id="preview">Preview report →</button></div>
+</section>
+<section hidden>
+<article id="paper">
+<small>Hillpath Skills Trust · Fictional sample</small>
+<h1 tabindex="-1">Employment after three months</h1>
+<p>Graduated 1 January 2026 · Follow-up 25 March – 8 April 2026</p>
+<div class="stats"><div><strong>12 / 20</strong>60% of the cohort reported paid work</div><div id="coverage"></div><div id="rate"></div></div>
+<h2>What the team learned</h2>
+<p id="counts"></p>
+<p>The register lists 15 job starts. These records cannot establish continuous employment or the employment rate for the full cohort.</p>
+<h2>Barriers mentioned</h2>
+<p>Graduates mentioned night transport, rent and caregiving. The notes do not show how common these barriers were.</p>
+<h2>Next steps</h2><p id="next"></p>
+<footer>Based on a placement register and self-reported field updates. Employment has not been independently verified.</footer>
+</article>
+<div class="row actions"><button id="back">← Review evidence</button><button class="primary" onclick="window.print()">Print or save PDF</button></div>
+</section>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+const steps=document.querySelectorAll('nav button')
+function show(index){
+ document.querySelectorAll('section').forEach((page,i)=>page.hidden=i!==index)
+ steps.forEach((step,i)=>i===index?step.setAttribute('aria-current','step'):step.removeAttribute('aria-current'))
+ document.querySelector('section:not([hidden]) h1').focus()
+ window.scrollTo(0,0)
+}
+steps.forEach((step,i)=>step.onclick=()=>show(i))
+get('sample').onclick=get('back').onclick=()=>show(1)
+get('preview').onclick=()=>show(2)
+function update(){
+ const extra=get('extra').checked, choice=get('decision')
+ get('reply').hidden=!extra
+ choice.options[1].disabled=!extra
+ if(!extra) choice.selectedIndex=0
+ get('hint').hidden=extra
+ const known=16+choice.selectedIndex
+ get('badge').textContent=choice.value
+ get('summary').textContent=known+' clear responses · '+(20-known)+' need follow-up'
+ get('coverage').innerHTML='<strong>'+known+' / 20</strong>'+known*5+'% gave clear responses'
+ get('rate').innerHTML='<strong>12 / '+known+'</strong>'+Math.round(1200/known)+'% of clear responses reported paid work'
+ get('counts').textContent='Twelve reported paid work and '+(known-12)+' reported being out of work. Three could not be reached.'+(known===16?' One response remains unclear.':'')
+ get('next').textContent='Retry three unsuccessful contacts.'+(known===16?' Clarify one graduate’s current work status.':'')
+}
+get('manual').onchange=()=>get('mode').textContent=get('manual').checked?'AI unavailable. Review the original message and choose a supported status.':'Sample suggestion only. Check the message before changing a status.'
+get('extra').onchange=get('decision').onchange=update
+update()
+</script></html>
