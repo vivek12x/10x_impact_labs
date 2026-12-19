@@ -13,6 +13,14 @@ python3 -m venv .venv
 
 Run `.venv/bin/python whatsapp.py` and open [the chat preview](http://127.0.0.1:8001/). Keep it on loopback. All tabs share the same session. Refreshing hides the conversation but keeps decisions in memory. Reset or restart the process to clear them.
 
+### Monthly programme updates
+
+Start with a plain-language update in an empty chat. No register is required. Try “We conducted a financial literacy session today. 42 women attended and 15 opened bank accounts.” Then send “Generate this month's impact report.” or choose Report. Send PDF to download it.
+
+The chat groups messages by month received on the server. Local AI places original statements under headings. Bracketed numbers identify updates. Exact duplicate messages are ignored. Check dates, participant overlap and headings before sharing. Use fictional, non-identifying notes because the report quotes them directly. Without AI, the report lists the original notes. The demo accepts up to 12 updates and 2,200 characters per month. Save the PDF before switching workflows with Reset.
+
+### Graduate tracking
+
 1. Send **sample**, then **review**. Alternatively attach a UTF-8 CSV up to 100 KB or paste the register below as one WhatsApp message. The preview has a CSV picker.
 2. Send one dated message per update. The register determines the valid follow-up dates. Repeated and invalid updates leave decisions unchanged.
 3. Check the original line and any suggested barrier. Send **confirm** to approve the proposal, or choose **1** working, **2** out of work, **3** unclear or **4** unknown. A manual choice uses the last submitted line by default. A reply like **2 2** selects out of work using line 2. Manual choices omit the suggested barrier.

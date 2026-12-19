@@ -104,6 +104,20 @@ def report(batch, decisions):
                 rate=round(100*working/known) if known else None)
 
 
+def classify(keyed, prompt, entry):
+    schema = dict(type="object", required=list(keyed), properties={key:entry for key in keyed})
+    payload = dict(model="qwen3-coder:30b", stream=False, format=schema,
+                   options=dict(temperature=0, num_ctx=8192, num_predict=2500),
+                   system=prompt, prompt=json.dumps(keyed))
+    req = Request("http://127.0.0.1:11434/api/generate", json.dumps(payload).encode(),
+                  {"Content-Type": "application/json"})
+    with build_opener(ProxyHandler({})).open(req, timeout=90) as response:
+        results = json.loads(json.load(response)["response"])
+    if not isinstance(results, dict) or results.keys() != keyed.keys():
+        raise ValueError
+    return results
+
+
 def suggest(batch):
     groups = [notes for notes in batch["cases"].values() if notes]
     if not groups:
@@ -119,16 +133,7 @@ supported by the selected line. Allowed themes: """ + ", ".join(THEMES)
               "theme": {"enum": ["", *THEMES]}, "question": {"type": "string"}}
     entry = dict(type="object", properties=fields, required=list(fields))
     keyed = {str(group[0]["line"]): group for group in groups}
-    schema = dict(type="object", required=list(keyed), properties={key:entry for key in keyed})
-    payload = dict(model="qwen3-coder:30b", stream=False, format=schema,
-                   options=dict(temperature=0, num_ctx=8192, num_predict=2500),
-                   system=prompt, prompt=json.dumps(keyed))
-    req = Request("http://127.0.0.1:11434/api/generate", json.dumps(payload).encode(),
-                  {"Content-Type": "application/json"})
-    with build_opener(ProxyHandler({})).open(req, timeout=90) as response:
-        results = json.loads(json.load(response)["response"])
-    if not isinstance(results, dict) or results.keys() != keyed.keys():
-        raise ValueError
+    results = classify(keyed, prompt, entry)
     suggestions = {}
     for key, notes in keyed.items():
         item = results[key]

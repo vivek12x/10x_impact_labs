@@ -77,3 +77,28 @@ class BotTests(unittest.TestCase):
                 self.assertTrue(queue.empty())
             finally:
                 server.shutdown()
+
+    @patch("programme.classify",return_value={"1":"Activities and attendance","2":"Reported changes"})
+    def test_programme_chat(self, model):
+        chat = Chat()
+        note = "We conducted a financial literacy session today. 42 women attended and 15 opened bank accounts."
+        self.assertIn("No updates",chat.receive("Generate this month's impact report."))
+        self.assertIn("Saved",chat.receive(note))
+        self.assertIn("already",chat.receive(note))
+        result = chat.receive("Generate this month’s impact report.")
+        self.assertIn("42 women attended and 15 opened bank accounts.", result)
+        self.assertNotIn("57",result)
+        self.assertEqual(chat.receive("report"),result)
+        model.assert_called_once()
+        chat.receive("reset cohort")
+        self.assertIn("No updates",chat.receive("report"))
+
+    @patch("programme.classify",side_effect=OSError)
+    def test_programme_offline(self, _):
+        chat = Chat()
+        chat.receive("12 participants mentioned childcare.")
+        chat.receive("Another workshop took place today.")
+        result = chat.receive("Generate this month's impact report.")
+        self.assertIn("AI unavailable",result)
+        self.assertIn("12 participants",result)
+        self.assertIn("Another workshop",result)

@@ -25,11 +25,11 @@ a{color:#075646}
 <main>
 <header><strong>Impact Analysis · Field assistant</strong><small>Local WhatsApp preview · No messages sent · Fictional data only</small></header>
 <div id="log" role="log" aria-label="Conversation">
-<p>Who is working three months after graduation?
+<p>What happened in your programme this month?
 
-Load the January sample or attach a fictional CSV. Then send a field update or choose Review.
+Send a fictional field update in your own words. Choose Report to group the updates, then PDF to download.
 
-This preview keeps one cohort in memory. Reset clears it.</p>
+For graduate tracking, start with Sample or CSV instead. Reset clears this session.</p>
 </div>
 <nav aria-label="Quick replies">
 <button data-text="sample">Sample</button><button id="upload">CSV ↑</button>
@@ -84,7 +84,7 @@ file.onchange=async()=>{
  catch{bubble('Choose a UTF-8 CSV.')}
 }
 document.querySelector('#reset').onclick=()=>{
- if(confirm('Clear all decisions and messages for this cohort?')){
+ if(confirm('Clear all saved updates and decisions?')){
   log.querySelectorAll('a').forEach(a=>URL.revokeObjectURL(a.href))
   log.replaceChildren()
   send('reset cohort')

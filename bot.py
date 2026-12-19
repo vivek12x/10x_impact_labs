@@ -5,13 +5,12 @@ import re
 from http.client import HTTPException
 from pathlib import Path
 
+from programme import Programme
 from report import prepare, report, suggest, STATUSES
 
 HELP = """Impact Analysis • Synthetic data only
-Attach or paste a CSV register or type sample. Then send a dated update, for example
-2026-04-01 | Y001 | Left my job. Interview tomorrow.
-Commands: review, report, pdf, reset cohort.
-Only confirmed decisions count. Restarting clears this chat's records."""
+Send a programme update in plain language, then ask for this month's impact report or PDF.
+For graduate tracking, start with a CSV or sample. Reset clears saved updates."""
 LABELS = ("Working", "Out of work", "Unclear", "Unknown")
 
 
@@ -37,19 +36,27 @@ def pdf_bytes(sections):
 
     buffer = io.BytesIO()
     c = Canvas(buffer, pagesize=A4)
-    c.setTitle("Impact Analysis employment update")
+    c.setTitle("Impact Analysis | "+sections[0][0])
     c.setFillColorRGB(.04,.35,.29)
     c.setFont("Helvetica-Bold",11)
     c.drawString(46,790,"IMPACT ANALYSIS     /     FICTIONAL SAMPLE")
-    y = 735
-    for title, *lines in sections:
-        c.setFont("Helvetica-Bold",20 if y == 735 else 15)
+    from reportlab.lib.utils import simpleSplit
+    for size in (12,11,10,9):
+        layout = [(heading, [part for line in lines for part in simpleSplit(line,"Helvetica",size,500)])
+                  for heading,*lines in sections]
+        if sum(32 + len(lines)*(size+4) for _,lines in layout) <= 680:
+            break
+    else:
+        return "This report exceeds one page. Use the text report to review all updates."
+    y = 746
+    for title, lines in layout:
+        c.setFont("Helvetica-Bold",20 if y == 746 else 15)
         c.drawString(46,y,title)
-        c.setFont("Helvetica",12)
+        c.setFont("Helvetica",size)
         for line in lines:
-            y -= 22
+            y -= size+4
             c.drawString(46,y,line)
-        y -= 48
+        y -= 32
     c.save()
     return buffer.getvalue()
 
@@ -58,6 +65,7 @@ class Chat:
     def __init__(self):
         self.data = None
         self.batch = None
+        self.programme = Programme()
         self.pending = None
         self.decisions = {}
         self.suggestions = {}
@@ -68,8 +76,8 @@ class Chat:
         if text.startswith("graduate_id,"):
             register = text
         if register is not None or cmd == "sample":
-            if self.batch:
-                return "A cohort is open. Send reset cohort to clear it before replacing it."
+            if self.batch or self.programme.notes:
+                return "A report is open. Send reset cohort to clear it before replacing it."
             notes = ""
             if register is None:
                 folder = Path(__file__).parent / "samples"
@@ -86,15 +94,28 @@ class Chat:
                     "Send review for AI suggestions or send YYYY-MM-DD | ID | update.")
         if cmd == "reset cohort":
             self.__init__()
-            return "Cohort cleared. Send a CSV or sample."
-        if not self.batch or cmd in ("help","hi","start"):
+            return "Cleared. Send a programme update, a graduate CSV or sample."
+        if cmd in ("help","hi","start","hello",""):
             return HELP
-        if cmd in ("report", "pdf"):
-            decisions = {uid:self.decisions.get(uid, {"status":"unknown"}) for uid in self.batch["cases"]}
-            sections = summary(self.batch, decisions)
-            if cmd == "pdf":
+        request = re.fullmatch(
+            r"(?:(?:please )?(?:generate|create|show|send|give|prepare)(?: me)? )?"
+            r"(?:(?:this month['’]s|monthly|the|my|a|an|programme|impact|pdf) )*(?:report|pdf)",
+            cmd.rstrip(" .!?"))
+        if request:
+            if self.programme.notes:
+                sections = self.programme.sections()
+            elif self.batch:
+                decisions = {uid:self.decisions.get(uid, {"status":"unknown"}) for uid in self.batch["cases"]}
+                sections = summary(self.batch, decisions)
+            else:
+                return "No updates saved yet. Send your first field message, then ask for a report."
+            if "pdf" in cmd:
                 return pdf_bytes(sections)
             return "\n\n".join("\n".join(section) for section in sections)+"\n\nSend pdf for a copy."
+        if not self.batch:
+            if cmd in ("review", "next", "confirm") or cmd.startswith("review ") or "|" in text:
+                return "For graduate reviews, load a CSV or sample first. For programme notes, send plain text and then report."
+            return self.programme.add(text)
         if "|" in text:
             if len(text.splitlines()) != 1 or len(text)>500:
                 return "Send one update at a time, up to 500 characters."
