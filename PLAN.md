@@ -49,14 +49,20 @@ Build in the following order. Pause after each approved step. Estimates exclude 
 
 The [local app](README.md) supports sample and CSV input, source review, optional local AI and A4 printing. In a Chrome run, the model plus review rules matched all 20 sample status labels. This result covers one fictional batch. The browser check also exercised manual fallback, a new source selection, 375px layout and single-page printing.
 
-## Phase 8 — Verification · Next
+## Phase 8 — Verification · Complete
+
+[Results and limitations](phase-8-testing.md)
 
 - Test quoted CSV fields, duplicate and blank IDs, mixed cohorts, invalid dates, empty input, leading zeroes and dates at days 82, 83, 97 and 98.
 - Test repeated notes, conflicting updates, unknown IDs, a missed call after a clear answer, zero clear responses and a correction that changes the clear-response count. The cohort size must stay fixed.
 - Reject invented source references. Test instruction-like notes, HTML text, malformed model responses and offline operation. Compare suggestions against the answer key before and after review. Record actual errors and time taken.
 - Walk through by keyboard. Inspect the saved PDF for clipping, personal details, unsupported claims and page count. Omit excess themes with a visible summary count.
 
-## Phase 9 — Submission
+## Phase 9 — Submission materials · Complete
+
+[Screen recording](submission/Hillpath.mp4) · [One-page reflection](submission/Hillpath-reflection.pdf) · [Example report](submission/sample-report.pdf)
+
+The materials are ready for review. The external form has not been submitted.
 
 - Record the sample flow, one corrected decision and the resulting report. Use the recording for submission to avoid exposing a local service. Keep the repository private. Include setup steps and limitations in the README.
 - Keep the reflection to one page. Cover the problem, approach, decisions and assumptions, actual AI use and improvements with more time. Submit nothing externally without approval.

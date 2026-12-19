@@ -12,3 +12,12 @@ Run `python3 -B server.py` with Python 3.11 or newer, then open [Hillpath](http:
 Changes are temporary. Refreshing clears decisions. The model can misread context. Multiple substantive notes or an interview trigger conservative review even when the answer seems clear. The report measures self-reported status at follow-up, never continuous retention.
 
 Run `python3 -B -m unittest` and `python3 samples/check.py` for local checks. See the [roadmap](PLAN.md) and [evaluation cases](phase-5-evaluation.md).
+
+## Round 2 materials
+
+- [Captioned demo](submission/Hillpath.mp4)
+- [One-page reflection](submission/Hillpath-reflection.pdf)
+- [Sample programme update](submission/sample-report.pdf)
+- [Verification results and limitations](phase-8-testing.md)
+
+The PDF shows the original batch. The demo ends with a fictional follow-up reply that raises coverage from 80% to 85%.
