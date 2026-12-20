@@ -40,6 +40,7 @@ dialog h2{font-size:19px;margin:0}
 dialog button{border:1px solid #d3dfdb}
 dialog textarea{border:1px solid #abc8bc;border-radius:8px;display:block;width:100%;font-size:14px;margin:10px 0}
 .approve{background:#07594f;color:white}
+button:disabled{cursor:default}
 .approve:hover{background:#166659}
 .flag{color:#934607;font-size:14px;background:#fff4db;border-radius:8px;padding:7px}
 #review>section{margin:16px 0;border-top:1px solid #d3dfdb;padding-top:14px;overflow-wrap:anywhere}
@@ -95,10 +96,24 @@ function openPanel(title){
  box.replaceChildren()
  if(!panel.open)panel.showModal()
 }
-function review(id){
+function review(id,action='report'){
+ const sources=rows.filter(r=>r.evidence)
+ const pending=sources.filter(r=>r.status==='pending').length
+ const approved=sources.filter(r=>r.status==='approved').length
  openPanel('Review evidence')
- add(box,'p','Confirm the reporting month and check each source. Only approved records enter reports. Excluded notes stay in the chat.')
- for(const r of rows.filter(r=>r.evidence)){
+ if(!sources.length){add(box,'p','Send a field note or attach a register first.');return}
+ add(box,'b',approved+' approved · '+pending+' pending · '+(sources.length-approved-pending)+' excluded')
+ add(box,'p',pending?'Check each note and month. Approve it to include it, or exclude it to leave it out.':approved?'Your choices are saved. Generate a fresh report to include changes.':'All notes are excluded. Approve a note below to include it.')
+ if(!pending&&approved){
+  const run=add(box,'button',action==='pdf'?'Generate PDF':'Generate report')
+  run.className='approve'
+  run.onclick=()=>{
+   if(box.querySelector('[data-dirty]')){$('#notice').textContent='Save your changes first.';return}
+   panel.close()
+   document.querySelector('[data-msg="'+action+'"]').click()
+  }
+ }
+ for(const r of sources){
   const section=add(box,'section','')
   section.id='source'+r.id
   add(section,'b','['+r.id+'] '+(r.name||'Field note')+' · '+r.status)
@@ -120,23 +135,33 @@ function review(id){
   const feedback=add(section,'p','')
   feedback.role='alert'
   for(const status of ['approved','excluded']){
-   const button=add(tools,'button',status==='approved'?'Approve edits':'Exclude')
+   const button=add(tools,'button',status==='approved'?(r.status==='approved'?'Save changes':'Approve'):'Exclude')
    if(status==='approved')button.className='approve'
+   button.disabled=status===r.status
+   const changed=()=>{section.dataset.dirty='true';button.disabled=false}
+   edit.addEventListener('input',changed)
+   period.addEventListener('input',changed)
    button.onclick=async()=>{
     feedback.textContent='Saving…'
-    tools.querySelectorAll('button').forEach(b=>b.disabled=true)
+    panel.querySelectorAll('button,textarea,input').forEach(b=>b.disabled=true)
     try{
      const body=new URLSearchParams({status,text:edit.value,period:period.value})
      const response=await fetch('/review/'+r.id,{method:'POST',headers,body})
      if(!response.ok)throw Error((await response.json()).error)
-     const drafts=Array.from(box.querySelectorAll('section')).filter(s=>s!==section).map(s=>[s.id,s.querySelector('textarea').value,s.querySelector('input').value])
+     const drafts=Array.from(box.querySelectorAll('section')).filter(s=>s!==section&&s.dataset.dirty).map(s=>[s.id,s.querySelector('textarea').value,s.querySelector('input').value])
      await load()
-     review(r.id)
+     review(r.id,action)
+     const saved=$('#source'+r.id)
+     saved.querySelector('[role=alert]').textContent='Saved · '+status
+     if(!rows.some(x=>x.evidence&&x.status==='pending'))panel.scrollTop=0
      for(const [id,text,period] of drafts){
       const node=document.getElementById(id)
-      if(node){node.querySelector('textarea').value=text;node.querySelector('input').value=period}
+      if(node){node.querySelector('textarea').value=text;node.querySelector('input').value=period;node.querySelector('textarea').dispatchEvent(new Event('input'))}
      }
-    }catch(e){feedback.textContent=e.message;tools.querySelectorAll('button').forEach(b=>b.disabled=false)}
+    }catch(e){
+     feedback.textContent=e.message
+     panel.querySelectorAll('button,textarea,input').forEach(b=>b.disabled=false)
+    }finally{$('#close').disabled=false}
    }
   }
  }
@@ -185,7 +210,9 @@ async function load(){
  menu.replaceChildren()
  for(const c of chats.items)menu.add(new Option('Chat '+c.id+' · '+(c.title||'New'),c.id))
  menu.value=thread
- $('#reviewBtn').textContent='Review · '+rows.filter(r=>r.evidence&&r.status==='pending').length
+ const pending=rows.filter(r=>r.evidence&&r.status==='pending').length
+ const approved=rows.filter(r=>r.evidence&&r.status==='approved').length
+ $('#reviewBtn').textContent=pending?'Review · '+pending+' pending':approved?'Review · '+approved+' approved':'Review'
  log.replaceChildren()
  bubble("Hi! I’m your field assistant. Send me notes or attach a CSV, Excel, Word, TXT or text PDF. I can compare updates, answer questions and draft a one-page report.\n\nUse fictional data only.")
  for(const r of rows){
@@ -199,6 +226,10 @@ async function load(){
    if(r.warnings.length)add(b,'div',r.warnings[0]).className='flag'
   }
   const reply=bubble(r.reply)
+  if(r===rows.at(-1)&&approved&&!pending&&!/month/i.test(r.message)&&/^(No approved sources|Review the pending sources)/.test(r.reply)){
+   reply.textContent='Review complete. '+approved+' approved sources available.'
+   add(reply,'button','Generate report').onclick=()=>$('[data-msg="report"]').click()
+  }
   if(r.pdf){
    const a=document.createElement('a')
    a.href='/pdf/'+r.id+'?thread='+thread
@@ -250,7 +281,7 @@ async function send(msg){
 $('form').onsubmit=e=>{e.preventDefault();send(input.value.trim())}
 document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{
  if(input.value.trim()||file.files.length){errorBox.textContent='Send your draft first, then request the report.';return}
- if(rows.some(r=>r.evidence&&r.status==='pending')){review();return}
+ if(rows.some(r=>r.evidence&&r.status==='pending')){review(null,b.dataset.msg);return}
  const format=$('#format').value.toLowerCase()
  send((format==='programme'?'':format+' ')+b.dataset.msg)
 })
