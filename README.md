@@ -25,14 +25,14 @@ Open [Impact Analysis](http://127.0.0.1:8010/) in your browser. Keep Ollama and 
 
 ## Try the example
 
-Use fictional data only. Save the following as `register.csv` and attach it in a new chat.
+Choose **Try the Rampur example** in a new chat to load both inputs, then skip to step 2. To try the same workflow manually, use fictional data only. Save the following as `register.csv` and attach it in a new chat.
 
 ```csv
 Village,Attended,Accounts opened
 Rampur,85,42
 ```
 
-1. Send `In Rampur 90 women attended the workshop.`
+1. Send `Field note: In Rampur 90 women attended the workshop.`
 2. Ask `Which figures disagree?` Open **Review** to compare the register with the field note.
 3. For this exercise, assume the signed register is authoritative. Confirm the month, approve the register and exclude the estimate. If the register needs correcting, edit it before approval.
 4. Open **Charts**, choose **Attendance** and select the bar to inspect its source.
@@ -91,4 +91,4 @@ The tests use temporary databases and simulated model responses. They cover revi
 
 Deploy the repository root as Flask. Connect a dedicated, empty PostgreSQL database through `DATABASE_URL` or `POSTGRES_URL`. Use the pooled SSL connection string. The app creates its tables on first use. Local chat files are excluded from deployment.
 
-Hosted requests use GPT-4.1 mini through Vercel AI Gateway with the deployment's OIDC token or a server-side `AI_GATEWAY_API_KEY`. Check available credits and access controls before sharing. Messages and document extracts go to the hosted model and PostgreSQL. Use synthetic data only. Convert legacy DOC files to DOCX before uploading on Vercel.
+Set `OPENROUTER_API_KEY` as a sensitive production variable. Hosted chat uses OpenRouter with a free-only model and a zero price ceiling for input and output tokens. Availability depends on free capacity and the daily request quota. Messages and document extracts go to the hosted model and PostgreSQL. Use synthetic data only. Convert legacy DOC files to DOCX before uploading on Vercel.

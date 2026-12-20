@@ -215,6 +215,16 @@ async function load(){
  $('#reviewBtn').textContent=pending?'Review · '+pending+' pending':approved?'Review · '+approved+' approved':'Review'
  log.replaceChildren()
  bubble("Hi! I’m your field assistant. Send me notes or attach a CSV, Excel, Word, TXT or text PDF. I can compare updates, answer questions and draft a one-page report.\n\nUse fictional data only. Hosted chats send content to an AI provider.")
+ if(!rows.length){
+  const demo=bubble('Try a sample review. The register lists 85 attendees in Rampur. A field note estimates 90. Which figure belongs in the report?')
+  const start=add(demo,'button','Try the Rampur example')
+  start.className='approve'
+  start.onclick=async()=>{
+   if(input.value.trim()||file.files.length){errorBox.textContent='Send your draft first.';return}
+   const csv=new File(['Village,Attended,Accounts opened\nRampur,85,42'],'register.csv',{type:'text/csv'})
+   if(await send('',csv))await send('Field note: In Rampur 90 women attended the workshop according to a field estimate.')
+  }
+ }
  for(const r of rows){
   const b=bubble([r.name&&'📎 '+r.name,r.message].filter(Boolean).join('\n'),true)
   if(r.evidence){
@@ -253,8 +263,7 @@ input.oninput=()=>{input.style.height='auto';input.style.height=input.scrollHeig
 input.onkeydown=e=>{
  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit()}
 }
-async function send(msg){
- const f=file.files[0]
+async function send(msg,f=file.files[0]){
  if((!msg&&!f)||input.disabled)return
  const body=new FormData()
  body.append('message',msg)
@@ -273,6 +282,7 @@ async function send(msg){
   file.onchange()
   input.oninput()
   await load()
+  return true
  }catch(e){
   outgoing.remove();thinking.remove()
   errorBox.textContent=e.message||'Please check the server and retry.'

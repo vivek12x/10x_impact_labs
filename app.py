@@ -32,17 +32,22 @@ app.config.update(
 def ask(data, fields, system):
     schema = {"type": "object", "properties": fields, "required": list(fields)}
     if os.getenv("VERCEL"):
-        token = os.getenv("AI_GATEWAY_API_KEY") or request.headers.get("x-vercel-oidc-token")
+        token = os.getenv("OPENROUTER_API_KEY")
         if not token:
-            raise requests.RequestException("Missing gateway authentication")
+            raise requests.RequestException("Missing OpenRouter key")
         response = requests.post(
-            "https://ai-gateway.vercel.sh/v1/chat/completions",
+            "https://openrouter.ai/api/v1/chat/completions",
             timeout=50,
             headers={"Authorization": "Bearer " + token},
             json={
-                "model": "openai/gpt-4.1-mini",
+                "model": "z-ai/glm-5.3:free",
+                "provider": {
+                    "require_parameters": True,
+                    "max_price": {"prompt": 0, "completion": 0},
+                },
+                "reasoning": {"effort": "low"},
                 "temperature": 0,
-                "max_tokens": 1200,
+                "max_tokens": 2500,
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
@@ -130,7 +135,20 @@ def analyse(text, name, candidates=None):
             return facts, repeats
     if candidates is None:
         candidates = ask({"update": text}, {"facts": FACTS}, GROUND + EXTRACT)["facts"]
-    return checked_facts(text, candidates), []
+    facts = checked_facts(text, candidates)
+    attendance = re.search(
+        r"\b[Ii]n ([A-Z][a-z]+) (\d{1,7}) (?:women|people|children|students) attended\b", text
+    )
+    if attendance and not any(f["metric"] == "Attendance" for f in facts):
+        facts.append(
+            {
+                "metric": "Attendance",
+                "count": int(attendance[2]),
+                "scope": attendance[1],
+                "quote": attendance[0],
+            }
+        )
+    return facts, []
 
 
 def clean_refs(reply, known):
@@ -196,7 +214,7 @@ def respond(rows, message, document, name):
         answer = ask(
             data,
             {
-                "intent": {"enum": ["chat", "update", "report", "pdf"]},
+                "intent": {"type": "string", "enum": ["chat", "update", "report", "pdf"]},
                 "reply": TEXT,
                 "facts": FACTS,
             },
@@ -208,6 +226,8 @@ def respond(rows, message, document, name):
                      Use report or pdf only for requests to create those outputs.""",
         )
         kind = answer["intent"]
+        if message.lower().startswith("field note:"):
+            kind = "update"
         if kind == "report" and re.search(r"\bpdf\b", message, re.IGNORECASE):
             kind = "pdf"
         if kind == "update":

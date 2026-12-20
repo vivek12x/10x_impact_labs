@@ -117,17 +117,29 @@ class ChatTests(unittest.TestCase):
         self.assertFalse(validate("12 attended [2].", {"1": "12 attended"}))
         self.assertTrue(validate("12 attended [1].", {"1": "12 attended"}))
 
-    @patch.dict("os.environ", {"VERCEL": "1", "AI_GATEWAY_API_KEY": ""})
+    @patch.dict("os.environ", {"VERCEL": "1", "OPENROUTER_API_KEY": "demo"})
     @patch("app.requests.post")
-    def test_gateway(self, post):
+    def test_free_router(self, post):
         from app import ask
 
         post.return_value.json.return_value = {
             "choices": [{"message": {"content": '{"reply":"Confirmed"}'}}]
         }
-        with app.test_request_context("/", headers={"x-vercel-oidc-token": "demo"}):
+        with app.test_request_context("/"):
             result = ask({"message": "Test"}, {"reply": {"type": "string"}}, "Test")
         self.assertEqual(result["reply"], "Confirmed")
         self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer demo")
         self.assertEqual(post.call_args.kwargs["json"]["response_format"]["type"], "json_schema")
+        self.assertTrue(post.call_args.kwargs["json"]["model"].endswith(":free"))
+        self.assertEqual(
+            post.call_args.kwargs["json"]["provider"]["max_price"], {"prompt": 0, "completion": 0}
+        )
         self.assertEqual(self.client.get("/").status_code, 503)
+
+    @patch("app.ask")
+    def test_explicit_note(self, ask):
+        ask.return_value = {"facts": [], "intent": "chat", "reply": "Confirmed?"}
+        self.send("Field note: In Rampur 90 women attended the workshop.")
+        row = self.client.get("/chat").json[-1]
+        self.assertEqual(row["status"], "pending")
+        self.assertEqual(row["facts"][0]["count"], 90)
