@@ -1,4 +1,5 @@
 """Checks shared by the review panel, charts and report generator."""
+
 import csv
 import io
 import re
@@ -33,15 +34,25 @@ def register(text):
     labels = []
     for line, row in enumerate(csv.reader(io.StringIO(text)), 1):
         cells = [normal(c.replace("_", " ")) for c in row]
-        metrics = {i: metric for i, cell in enumerate(cells)
-                   for metric, pattern in METRICS.items() if re.fullmatch(pattern, cell)}
-        identifiers = [i for i,c in enumerate(cells) if c in
-                       ("participant id","beneficiary id","student id","member id")]
+        metrics = {
+            i: metric
+            for i, cell in enumerate(cells)
+            for metric, pattern in METRICS.items()
+            if re.fullmatch(pattern, cell)
+        }
+        identifiers = [
+            i
+            for i, c in enumerate(cells)
+            if c in ("participant id", "beneficiary id", "student id", "member id")
+        ]
         if metrics or identifiers:
             id_column = identifiers[0] if identifiers else None
             columns = metrics
-            labels = [i for i, c in enumerate(cells) if c in
-                      ("village", "location", "event", "workshop", "programme", "date", "site")]
+            labels = [
+                i
+                for i, c in enumerate(cells)
+                if c in ("village", "location", "event", "workshop", "programme", "date", "site")
+            ]
             continue
         if (not columns and id_column is None) or not any(cells):
             continue
@@ -55,7 +66,7 @@ def register(text):
         scope = " ".join(row[i].strip() for i in labels if i < len(row))
         for i, metric in columns.items():
             if i < len(row) and re.fullmatch(r"\d{1,9}", row[i].strip()):
-                facts.append(dict(scope=scope, metric=metric, count=int(row[i]), line=line))
+                facts.append({"scope": scope, "metric": metric, "count": int(row[i]), "line": line})
     return facts, repeats
 
 
@@ -66,11 +77,18 @@ def checked_facts(text, candidates):
             continue
         scope, metric, count = (item.get(k) for k in ("scope", "metric", "count"))
         quote = item.get("quote")
-        if (isinstance(quote, str) and quote in text and isinstance(scope, str)
-                and normal(scope) in normal(text) and isinstance(metric, str)
-                and 0 < len(metric) <= 50 and type(count) is int and 0 <= count < 10**9
-                and str(count) in numbers(quote)):
-            facts.append(dict(scope=scope, metric=metric, count=count, quote=quote))
+        if (
+            isinstance(quote, str)
+            and quote in text
+            and isinstance(scope, str)
+            and normal(scope) in normal(text)
+            and isinstance(metric, str)
+            and 0 < len(metric) <= 50
+            and type(count) is int
+            and 0 <= count < 10**9
+            and str(count) in numbers(quote)
+        ):
+            facts.append({"scope": scope, "metric": metric, "count": count, "quote": quote})
     return facts
 
 
@@ -81,7 +99,7 @@ def issues(rows):
     for r in rows:
         if not r["evidence"] or r["status"] == "excluded":
             continue
-        key = r["period"], normal(r["effective"].removeprefix(r["name"]+"\n"))
+        key = r["period"], normal(r["effective"].removeprefix(r["name"] + "\n"))
         idx = r["id"]
         if key in seen:
             warnings[idx].append(f"Same update as [{seen[key]}]. Exclude this copy?")
@@ -94,10 +112,12 @@ def issues(rows):
     for (_, place, metric), entries in groups.items():
         if len(entries) < 2:
             continue
-        title = "Possible duplicate" if len(set(v for _, v in entries)) == 1 else "Conflicting counts"
+        title = "Possible duplicate" if len({v for _, v in entries}) == 1 else "Conflicting counts"
         detail = ", ".join(f"{v} [{i}]" for i, v in entries[:5])
-        for i in set(i for i, _ in entries):
-            warnings[i].append(f"{title} for {place or 'unspecified event'} · {metric} — {detail}. Which records belong together?")
+        for i in {i for i, _ in entries}:
+            warnings[i].append(
+                f"{title} for {place or 'unspecified event'} · {metric} — {detail}. Which records belong together?"
+            )
     return warnings
 
 

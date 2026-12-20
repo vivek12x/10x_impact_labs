@@ -1,80 +1,88 @@
 # Impact Analysis
 
-A local chat for NGO programme reporting. Add fictional field notes, paste conversations or attach a file. Ask questions, request a programme update, then send `pdf` to download it.
+**Vivek · 10x Impact Labs · AI Changemaker Cohort 2 · Round 2**
+
+Option 1, Problem Statement 3 — Impact reporting
+
+A programme manager has a register showing **85 attendees** and a field message estimating **90**. Which figure belongs in the monthly report?
+
+Impact Analysis brings the register and the message into one local chat. It flags the disagreement, lets the manager review the evidence, and drafts a one-page programme update from approved sources. The original notes stay available alongside corrections.
+
+[Run locally](#run-locally) · [Try the example](#try-the-example) · [Earlier prototypes](#earlier-prototypes) · [Tests](#tests)
 
 ## Run locally
 
-Use Python 3.11+ and Ollama running locally with `qwen3-coder:30b` installed.
+Use Python 3.11 or newer and [Ollama](https://ollama.com/) running on the same computer. The tested model is a large download of about 18 GB. The commands below assume macOS or Linux and a terminal in the repository root.
 
 ```sh
+ollama pull qwen3-coder:30b
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python app.py
 ```
 
-Open [Impact Analysis](http://127.0.0.1:8010). Run tests with `.venv/bin/python -m unittest`.
+Open [Impact Analysis](http://127.0.0.1:8010/) in your browser. Keep Ollama and the Python server running. No messaging account or external AI key is required.
 
-## Example
+## Try the example
 
-1. Attach a CSV with columns `Village,Attended` and a row `Rampur,85`.
-2. Send “The field officer estimated 90 attended in Rampur.”
-3. Ask “Which figures need verification?”
-4. Open **Review**. Check the reporting month for each source. For this example approve the register and exclude the conflicting estimate. Corrections preserve the original text.
-5. Open **Charts**, select Attendance and click a bar to inspect its source.
-6. Choose Programme, Monthly, Executive or Donor. Click **Report**, then **Get PDF**. Monthly reports use the month confirmed during review.
-7. Use **New chat** and the history menu to switch between conversations.
+Use fictional data only. Save the following as `register.csv` and attach it in a new chat.
 
-New evidence starts pending. Chat can discuss it, but reports require every source to be approved or excluded. Review checks matching records, some participant IDs within a register, and overlapping counts by month, event and measure. Matching depends on recognised columns and model extraction. It cannot guarantee unique beneficiaries across files. Numeric checks compare figures with cited text, which cannot verify the meaning of every claim. Previously generated reports are snapshots. Regenerate after edits.
-
-The Python server extracts CSV, TXT, XLSX, DOCX and text PDF content. Legacy DOC uses macOS textutil. Use small files under 4 MB and 12,000 source characters per chat. No OCR. Use English for PDF output. AI can misinterpret data or citations. Review figures before sharing.
-
-Messages, extracted text and PDFs stay in local SQLite at `.impact-data/chat.db`. History is tied to the browser cookie. Clearing it loses access. Only the previously active chat can be migrated from the older single-chat version. Keep this development server on loopback. Use fictional data only.
-
----
-
-## Optional legacy Twilio integration
-
-
-Send field updates over WhatsApp and request a report at any time. Python stores each signed message in SQLite. Ollama groups the original statements and ReportLab generates a one-page PDF.
-
-## Connect a tester
-
-1. Open the [Twilio Console](https://console.twilio.com/). In the [legacy Sandbox](https://www.twilio.com/docs/whatsapp/sandbox), activate WhatsApp and send the exact join phrase from the test phone. In the newer console, look for [Try out WhatsApp](https://www.twilio.com/docs/usage/trials/try-out-whatsapp). Confirm the account permits custom replies. Template-only trial accounts cannot deliver arbitrary generated reports through the Messages API.
-2. Use Python 3.11 or newer. Run `python3 -m venv .venv` followed by `.venv/bin/python -m pip install -r requirements.txt`. Start Ollama with the local qwen3-coder:30b model available. If inference fails, the bot labels the fallback and uses original notes.
-3. In another terminal run `cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8003`. Copy the HTTPS origin. Only expose port 8003 for this integration.
-4. Run `.venv/bin/python sandbox_bot.py`. Provide the following through the hidden terminal prompts or environment variables. Do not paste secrets into chat, files or Git.
-5. Configure **When a message comes in** or **Inbound → Custom** for HTTP POST to the printed URL ending in /twilio. Keep the tunnel, bot and Ollama running. Update the configured URL whenever a quick tunnel restarts.
-
-| Setting | Value |
-|---|---|
-| TWILIO_ACCOUNT_SID | Account SID starting with AC |
-| TWILIO_AUTH_TOKEN | Twilio account auth token for validating requests |
-| TWILIO_FROM | Sandbox sender shown in Twilio, in whatsapp:+12345678900 format |
-| TWILIO_USER | Joined tester, in the same format |
-| PUBLIC_URL | HTTPS origin only, without path or trailing slash |
-
-## Try a conversation
-
-Send each line separately from the joined phone. Only use fictional data.
-
-```text
-35 women attended a tailoring workshop.
-12 women missed the session due to childcare.
-15 women now report earning income. No baseline was collected.
-Generate this month's impact report.
-report last month
-report 2026-05
-pdf
+```csv
+Village,Attended,Accounts opened
+Rampur,85,42
 ```
 
-Report, recap, summary and PDF default to all saved updates. Month filters use receipt time on the host. Each field statement retains its source number within the report or part. The assistant groups evidence and flags limitations. It cannot independently verify statements or infer that different sessions reached distinct people.
+1. Send `In Rampur 90 women attended the workshop.`
+2. Ask `Which figures disagree?` Open **Review** to compare the register with the field note.
+3. For this exercise, assume the signed register is authoritative. Confirm the month, approve the register and exclude the estimate. If the register needs correcting, edit it before approval.
+4. Open **Charts**, choose **Attendance** and select the bar to inspect its source.
+5. Choose **Donor**, click **Report**, then **Get PDF**. Reopen the conversation from the chat history menu.
 
-## Storage and limits
+**What to check** — The report should use 85 attendees and 42 accounts opened. It should leave the estimate of 90 out. The register says nothing about regular account use or changes in income.
 
-Signed inbound events, including commands, are saved in .impact-data/sandbox.db before acknowledgement. Twilio retries with the same MessageSid do not create new entries. Reports exclude commands, later arrivals and other senders. Pending items resume after restart. A crash during an outbound call may cause a duplicate reply. Check failed replies locally and request the report again. One worker processes replies in order, with a delay for Sandbox rate limits.
+## How the review works
 
-The database is local, unencrypted, ignored by Git and retained across restarts. It includes sender information and messages. Restrict access to this Mac. Downloaded attachments up to 16 MiB are stored as bytes. Reports use message text, captions and readable UTF-8 CSV/TXT. Images, audio and other documents need a written description. Unsupported or expired downloads do not count as analysed evidence.
+- **Before approval**, the assistant can discuss pending notes, compare counts and ask for missing details. Questions and report requests are handled separately from field updates.
+- **During review**, the app flags repeated rows, matching participant IDs within a register, and overlapping counts for the same event, measure and month. The reviewer can correct, approve or exclude each source. Excluded records remain visible in chat.
+- **After approval**, charts link back to the evidence. Programme, monthly, executive and donor reports use different headings. Monthly reports use the month confirmed during review. Regenerate a report after editing a source. Existing PDFs remain snapshots.
 
-Long reports use multiple WhatsApp messages. PDF requests use an unguessable HTTPS link valid for ten minutes for Twilio to fetch. Oversized reports return guidance to request text. A running Mac and temporary tunnel are for testing only. No permanent cloud deployment is included.
+## Where AI helps and where it can fail
 
-Run `.venv/bin/python -m unittest` for automated checks. Outbound API calls in tests are mocked.
+Ollama reads field language, extracts counts with supporting quotes, answers questions and drafts the narrative. Python reads recognised spreadsheet columns directly and checks whether extracted counts appear in the quoted text. The app withholds a report section if it detects an unknown citation or a figure missing from its cited sources.
+
+A number can appear in a source and still describe the wrong thing. During testing, an early summary attributed an account count to two sources when only the register mentioned it. I separated earlier questions from source evidence and added citation checks. A reviewer still needs to check what each number means.
+
+## Earlier prototypes
+
+| Approach | What happened in testing | What changed |
+|---|---|---|
+| Hillpath employment follow-up | A register and dated graduate updates worked for one skills programme. General field notes had no natural place in that workflow. | Made free-text updates and attachments the starting point. |
+| Local WhatsApp-style preview | The preview demonstrated the chat flow. It initially rejected notes without a register and later saved some summary requests as evidence. | Separated questions, updates and report requests. |
+| Meta WhatsApp Cloud API | The test business account was locked and returned error `131031`. We could not verify two-way delivery. | Tried a sandbox to test the same workflow over WhatsApp. |
+| Twilio WhatsApp trial | The backend received four messages. Custom text replies failed with `21654` because the trial required a content template. The PDF also failed to reach the phone. | Moved delivery into the browser so the user could receive free-form replies and download reports directly. |
+| First browser chat | It generated reports, but a correction was hard to trace and starting a new chat hid the previous conversation. | Added source review, saved decisions, linked charts and reopenable conversations. |
+
+## Code map
+
+| File | Responsibility |
+|---|---|
+| [app.py](app.py) | Flask endpoints, Ollama requests, review decisions and SQLite history |
+| [attachments.py](attachments.py) | Extract text and spreadsheet rows from uploads |
+| [evidence.py](evidence.py) | Check counts, duplicates, conflicts and report citations |
+| [report.py](report.py) | Render a one-page A4 PDF with ReportLab |
+| [index.html](index.html) | Chat, review panel, charts and downloads |
+| [test_chat.py](test_chat.py) | Automated workflow and evidence checks |
+
+## Tests
+
+```sh
+.venv/bin/python -m unittest -v
+```
+
+The tests use temporary databases and simulated model responses. They cover review decisions, corrections, month filters, citation checks, chat isolation, invalid input and PDF generation. Use the Rampur example above to check the actual model.
+
+## Scope and next steps
+
+- **Inputs** — CSV, XLSX, TXT, DOCX and text-based PDF. Legacy DOC requires macOS `textutil`. Keep requests under 4 MB and source text within 12,000 characters per chat. Scanned pages require transcription.
+- **Storage** — Messages, extracted text, decisions and PDFs stay in an unencrypted local SQLite database at `.impact-data/chat.db`. Git ignores it. Clearing the browser cookie loses access to the history. Keep the development server local.
+- **Next evaluation** — Test repeated visits across several registers against a manually checked list of participants. Measure missed duplicates and false matches separately before using the tool to estimate unique reach across programmes.
