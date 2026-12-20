@@ -30,16 +30,38 @@ textarea{font:inherit;resize:none;flex:1;min-width:0;border:0;padding:5px 12px 5
 #pending{overflow-wrap:anywhere;font-size:14px;color:#07594f}
 #error{color:#942e1d}
 @media(max-width:520px){header{padding:12px}article{max-width:95%}footer{padding:10px}.logo{width:38px;height:38px}strong{font-size:16px}#fresh{font-size:12px}}
+select,input[type=month]{background:white;border:1px solid #cbdbd6;color:#07594f;border-radius:14px;padding:6px;font:inherit;font-size:14px;max-width:145px}
+.tools{flex-wrap:wrap;gap:6px}
+header select{margin-left:auto;max-width:25%}
+#fresh{margin-left:0}
+dialog{border:0;border-radius:18px;width:min(92%,560px);color:inherit;padding:20px}
+dialog::backdrop{background:#102f2b77}
+dialog h2{font-size:19px;margin:0}
+dialog button{border:1px solid #d3dfdb}
+dialog textarea{border:1px solid #abc8bc;border-radius:8px;display:block;width:100%;font-size:14px;margin:10px 0}
+.approve{background:#07594f;color:white}
+.approve:hover{background:#166659}
+.flag{color:#934607;font-size:14px;background:#fff4db;border-radius:8px;padding:7px}
+#review>section{margin:16px 0;border-top:1px solid #d3dfdb;padding-top:14px;overflow-wrap:anywhere}
+#review p{font-size:14px}
+#review summary{white-space:pre-wrap}
+.bar{display:block;border:0;border-radius:6px;background:linear-gradient(to right,#c5eadb var(--w),#f0f5f3 var(--w));width:100%;text-align:left;margin:5px 0}
+@media(max-width:520px){header{gap:6px}header select{max-width:23%}.logo{display:none}.tools button{padding:6px 9px}#fresh{padding:7px}small{font-size:10px}}
 </style>
 <main>
 <header>
 <svg class="logo" viewBox="0 0 24 24"><path d="M12 21v-8Q12 3 22 3Q22 13 12 13M12 17Q2 17 2 7Q12 7 12 17"/></svg>
 <div><strong>Impact Analysis</strong><small>Field assistant · Local AI</small></div>
-<button id="fresh">＋ New chat</button>
+<select id="threads" aria-label="Chat history"></select><button id="fresh">＋ New chat</button>
 </header>
 <section id="log" role="log" aria-label="Conversation"></section>
 <footer>
-<div class="tools"><button data-msg="report">Generate report</button><button data-msg="pdf">Get PDF</button></div>
+<div class="tools"><button id="reviewBtn">Review</button><button id="charts">Charts</button>
+<select id="format" aria-label="Report format"><option>Programme</option><option>Donor</option><option>Executive</option><option>Monthly</option></select>
+<input type="month" id="month" aria-label="Reporting month" hidden>
+<button data-msg="report">Report</button><button data-msg="pdf">Get PDF</button></div>
+<dialog id="panel"><button style="float:right" id="close">Close</button><h2 id="heading"></h2>
+<div id="review"></div><p id="notice" role="alert"></p></dialog>
 <div id="pending"></div><div id="error" role="alert"></div>
 <form>
 <div class="row">
@@ -54,6 +76,95 @@ textarea{font:inherit;resize:none;flex:1;min-width:0;border:0;padding:5px 12px 5
 <script>
 const $=s=>document.querySelector(s), log=$('#log'), input=$('#input'), file=$('#file'), errorBox=$('#error')
 const headers={'X-Impact':'chat'}
+let rows=[],thread=new URLSearchParams(location.search).get('thread')
+if(thread)headers['X-Thread']=thread
+const today=new Date(),month=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')
+$('#month').value=month
+$('#format').onchange=()=>$('#month').hidden=$('#format').value!=='Monthly'
+const panel=$('#panel'),box=$('#review')
+$('#close').onclick=()=>panel.close()
+function add(parent,tag,text){
+ const node=document.createElement(tag)
+ node.textContent=text
+ parent.append(node)
+ return node
+}
+function openPanel(title){
+ $('#heading').textContent=title
+ $('#notice').textContent=''
+ box.replaceChildren()
+ if(!panel.open)panel.showModal()
+}
+function review(id){
+ openPanel('Review evidence')
+ add(box,'p','Confirm the reporting month and check each source. Only approved records enter reports. Excluded notes stay in the chat.')
+ for(const r of rows.filter(r=>r.evidence)){
+  const section=add(box,'section','')
+  section.id='source'+r.id
+  add(section,'b','['+r.id+'] '+(r.name||'Field note')+' · '+r.status)
+  const original=add(section,'details','')
+  add(original,'summary','View original')
+  add(original,'pre',r.evidence).style.whiteSpace='pre-wrap'
+  for(const warning of r.warnings)add(section,'p',warning).className='flag'
+  for(const f of r.facts.slice(0,8))add(section,'p',[f.scope,f.metric+' · '+f.count,f.line?'Row '+f.line:f.quote].filter(Boolean).join(' — '))
+  const edit=add(section,'textarea','')
+  edit.value=r.effective
+  edit.rows=4
+  edit.setAttribute('aria-label','Source '+r.id+' correction')
+  const tools=add(section,'div','')
+  tools.className='tools'
+  const period=add(tools,'input','')
+  period.type='month'
+  period.value=r.period||month
+  period.setAttribute('aria-label','Source month')
+  const feedback=add(section,'p','')
+  feedback.role='alert'
+  for(const status of ['approved','excluded']){
+   const button=add(tools,'button',status==='approved'?'Approve edits':'Exclude')
+   if(status==='approved')button.className='approve'
+   button.onclick=async()=>{
+    feedback.textContent='Saving…'
+    tools.querySelectorAll('button').forEach(b=>b.disabled=true)
+    try{
+     const body=new URLSearchParams({status,text:edit.value,period:period.value})
+     const response=await fetch('/review/'+r.id,{method:'POST',headers,body})
+     if(!response.ok)throw Error((await response.json()).error)
+     const drafts=Array.from(box.querySelectorAll('section')).filter(s=>s!==section).map(s=>[s.id,s.querySelector('textarea').value,s.querySelector('input').value])
+     await load()
+     review(r.id)
+     for(const [id,text,period] of drafts){
+      const node=document.getElementById(id)
+      if(node){node.querySelector('textarea').value=text;node.querySelector('input').value=period}
+     }
+    }catch(e){feedback.textContent=e.message;tools.querySelectorAll('button').forEach(b=>b.disabled=false)}
+   }
+  }
+ }
+ if(id)$('#source'+id)?.scrollIntoView({block:'center'})
+}
+$('#reviewBtn').onclick=()=>review()
+$('#charts').onclick=()=>{
+ openPanel('Approved counts')
+ const data=rows.filter(r=>r.status==='approved').flatMap(r=>r.facts.map(f=>({...f,id:r.id,period:r.period})))
+ if(!data.length){add(box,'p','Approve a source with measurable counts to see a chart.');return}
+ add(box,'p','Choose a measure. Select a bar to inspect the original evidence.')
+ const select=add(box,'select','')
+ select.setAttribute('aria-label','Measure')
+ for(const metric of new Set(data.map(f=>f.metric)))select.add(new Option(metric,metric))
+ const graph=add(box,'div','')
+ select.onchange=()=>{
+  graph.replaceChildren()
+  const group=data.filter(f=>f.metric===select.value)
+  const max=Math.max(1,...group.map(f=>f.count))
+  for(const f of group){
+   const bar=add(graph,'button',[f.scope,f.period,'['+f.id+']',f.count].join('  '))
+   bar.className='bar'
+   bar.style.setProperty('--w',100*f.count/max+'%')
+   bar.onclick=()=>review(f.id)
+  }
+ }
+ select.onchange()
+}
 function bubble(text,mine=false){
  const b=document.createElement('article')
  b.textContent=text
@@ -62,7 +173,19 @@ function bubble(text,mine=false){
  return b
 }
 async function load(){
- const rows=await (await fetch('/chat')).json()
+ const [history,chats]=await Promise.all(['/chat','/threads'].map(async url=>{
+  const res=await fetch(url,{headers})
+  if(!res.ok)throw Error('Chat unavailable')
+  return res.json()
+ }))
+ rows=history
+ thread=chats.current
+ headers['X-Thread']=thread
+ const menu=$('#threads')
+ menu.replaceChildren()
+ for(const c of chats.items)menu.add(new Option('Chat '+c.id+' · '+(c.title||'New'),c.id))
+ menu.value=thread
+ $('#reviewBtn').textContent='Review · '+rows.filter(r=>r.evidence&&r.status==='pending').length
  log.replaceChildren()
  bubble("Hi! I’m your field assistant. Send me notes or attach a CSV, Excel, Word, TXT or text PDF. I can compare updates, answer questions and draft a one-page report.\n\nUse fictional data only.")
  for(const r of rows){
@@ -72,11 +195,13 @@ async function load(){
    d.innerHTML='<summary>Source ['+r.id+']</summary>'
    d.append(r.evidence)
    b.append(d)
+   add(b,'button',r.status+' · Review').onclick=()=>review(r.id)
+   if(r.warnings.length)add(b,'div',r.warnings[0]).className='flag'
   }
   const reply=bubble(r.reply)
   if(r.pdf){
    const a=document.createElement('a')
-   a.href='/pdf/'+r.id
+   a.href='/pdf/'+r.id+'?thread='+thread
    a.textContent='↓ Download PDF'
    reply.append(a)
   }
@@ -102,8 +227,9 @@ async function send(msg){
  if((!msg&&!f)||input.disabled)return
  const body=new FormData()
  body.append('message',msg)
+ if(!$('#month').hidden)body.append('month',$('#month').value)
  if(f)body.append('file',f)
- const controls=document.querySelectorAll('button,textarea')
+ const controls=document.querySelectorAll('button,textarea,select')
  controls.forEach(c=>c.disabled=true)
  errorBox.textContent=''
  const outgoing=bubble([f&&'📎 '+f.name,msg].filter(Boolean).join('\n'),true)
@@ -122,12 +248,18 @@ async function send(msg){
  }finally{controls.forEach(c=>c.disabled=false);input.focus()}
 }
 $('form').onsubmit=e=>{e.preventDefault();send(input.value.trim())}
-document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>send([input.value.trim(),b.dataset.msg].filter(Boolean).join('\n')))
+document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>{
+ if(input.value.trim()||file.files.length){errorBox.textContent='Send your draft first, then request the report.';return}
+ if(rows.some(r=>r.evidence&&r.status==='pending')){review();return}
+ const format=$('#format').value.toLowerCase()
+ send((format==='programme'?'':format+' ')+b.dataset.msg)
+})
+function switchThread(id){location.search='?thread='+id}
+$('#threads').onchange=e=>switchThread(e.target.value)
 $('#fresh').onclick=async()=>{
- if(confirm('Start a new chat? This chat will stay on disk but will no longer be accessible here.')){
-  if((await fetch('/new',{method:'POST',headers})).ok)location.reload()
- }
+ const response=await fetch('/new',{method:'POST',headers})
+ if(response.ok)switchThread((await response.json()).id)
 }
-load().catch(()=>errorBox.textContent='Could not load the conversation. Reload to retry.')
+load().catch(()=>errorBox.textContent='Could not load this chat. Open the home page to retry.')
 </script>
 </html>

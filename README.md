@@ -19,11 +19,16 @@ Open [Impact Analysis](http://127.0.0.1:8010). Run tests with `.venv/bin/python 
 1. Attach a CSV with columns `Village,Attended` and a row `Rampur,85`.
 2. Send “The field officer estimated 90 attended in Rampur.”
 3. Ask “Which figures need verification?”
-4. Send `report` and then `pdf`. Check citations against the expandable sources.
+4. Open **Review**. Check the reporting month for each source. For this example approve the register and exclude the conflicting estimate. Corrections preserve the original text.
+5. Open **Charts**, select Attendance and click a bar to inspect its source.
+6. Choose Programme, Monthly, Executive or Donor. Click **Report**, then **Get PDF**. Monthly reports use the month confirmed during review.
+7. Use **New chat** and the history menu to switch between conversations.
+
+New evidence starts pending. Chat can discuss it, but reports require every source to be approved or excluded. Review checks matching records, some participant IDs within a register, and overlapping counts by month, event and measure. Matching depends on recognised columns and model extraction. It cannot guarantee unique beneficiaries across files. Numeric checks compare figures with cited text, which cannot verify the meaning of every claim. Previously generated reports are snapshots. Regenerate after edits.
 
 The Python server extracts CSV, TXT, XLSX, DOCX and text PDF content. Legacy DOC uses macOS textutil. Use small files under 4 MB and 12,000 source characters per chat. No OCR. Use English for PDF output. AI can misinterpret data or citations. Review figures before sharing.
 
-Messages, extracted text and PDFs stay in local SQLite at `.impact-data/chat.db`. The browser cookie selects a conversation. Starting a new chat leaves the old data on disk. Keep this development server on loopback. Use fictional data only.
+Messages, extracted text and PDFs stay in local SQLite at `.impact-data/chat.db`. History is tied to the browser cookie. Clearing it loses access. Only the previously active chat can be migrated from the older single-chat version. Keep this development server on loopback. Use fictional data only.
 
 ---
 
