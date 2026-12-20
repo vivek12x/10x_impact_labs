@@ -116,3 +116,18 @@ class ChatTests(unittest.TestCase):
         self.assertFalse(validate("14 attended [1].", {"1": "12 attended"}))
         self.assertFalse(validate("12 attended [2].", {"1": "12 attended"}))
         self.assertTrue(validate("12 attended [1].", {"1": "12 attended"}))
+
+    @patch.dict("os.environ", {"VERCEL": "1", "AI_GATEWAY_API_KEY": ""})
+    @patch("app.requests.post")
+    def test_gateway(self, post):
+        from app import ask
+
+        post.return_value.json.return_value = {
+            "choices": [{"message": {"content": '{"reply":"Confirmed"}'}}]
+        }
+        with app.test_request_context("/", headers={"x-vercel-oidc-token": "demo"}):
+            result = ask({"message": "Test"}, {"reply": {"type": "string"}}, "Test")
+        self.assertEqual(result["reply"], "Confirmed")
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer demo")
+        self.assertEqual(post.call_args.kwargs["json"]["response_format"]["type"], "json_schema")
+        self.assertEqual(self.client.get("/").status_code, 503)

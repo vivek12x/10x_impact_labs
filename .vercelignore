@@ -1,0 +1,9 @@
+.impact-data
+.venv
+.env*
+__pycache__
+.git
+.ruff_cache
+AGENTS.md
+test_chat.py
+*.pdf

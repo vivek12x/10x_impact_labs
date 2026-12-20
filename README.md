@@ -81,8 +81,14 @@ A number can appear in a source and still describe the wrong thing. During testi
 
 The tests use temporary databases and simulated model responses. They cover review decisions, corrections, month filters, citation checks, chat isolation, invalid input and PDF generation. Use the Rampur example above to check the actual model.
 
-## Scope and next steps
+## Local storage and limits
 
 - **Inputs** — CSV, XLSX, TXT, DOCX and text-based PDF. Legacy DOC requires macOS `textutil`. Keep requests under 4 MB and source text within 12,000 characters per chat. Scanned pages require transcription.
 - **Storage** — Messages, extracted text, decisions and PDFs stay in an unencrypted local SQLite database at `.impact-data/chat.db`. Git ignores it. Clearing the browser cookie loses access to the history. Keep the development server local.
 - **Next evaluation** — Test repeated visits across several registers against a manually checked list of participants. Measure missed duplicates and false matches separately before using the tool to estimate unique reach across programmes.
+
+## Vercel deployment
+
+Deploy the repository root as Flask. Connect a dedicated, empty PostgreSQL database through `DATABASE_URL` or `POSTGRES_URL`. Use the pooled SSL connection string. The app creates its tables on first use. Local chat files are excluded from deployment.
+
+Hosted requests use GPT-4.1 mini through Vercel AI Gateway with the deployment's OIDC token or a server-side `AI_GATEWAY_API_KEY`. Check available credits and access controls before sharing. Messages and document extracts go to the hosted model and PostgreSQL. Use synthetic data only. Convert legacy DOC files to DOCX before uploading on Vercel.

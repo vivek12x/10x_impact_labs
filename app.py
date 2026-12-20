@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -24,26 +25,51 @@ app = Flask(__name__, static_folder=None)
 app.config.update(
     MAX_CONTENT_LENGTH=4 * 1024 * 1024,
     DATABASE=Path(".impact-data/chat.db"),
-    TRUSTED_HOSTS=["localhost", "127.0.0.1"],
+    TRUSTED_HOSTS=None if os.getenv("VERCEL") else ["localhost", "127.0.0.1"],
 )
 
 
 def ask(data, fields, system):
     schema = {"type": "object", "properties": fields, "required": list(fields)}
-    response = requests.post(
-        "http://127.0.0.1:11434/api/generate",
-        timeout=150,
-        json={
-            "model": "qwen3-coder:30b",
-            "stream": False,
-            "format": schema,
-            "system": system,
-            "prompt": json.dumps(data, ensure_ascii=False),
-            "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 850},
-        },
-    )
-    response.raise_for_status()
-    result = json.loads(response.json()["response"])
+    if os.getenv("VERCEL"):
+        token = os.getenv("AI_GATEWAY_API_KEY") or request.headers.get("x-vercel-oidc-token")
+        if not token:
+            raise requests.RequestException("Missing gateway authentication")
+        response = requests.post(
+            "https://ai-gateway.vercel.sh/v1/chat/completions",
+            timeout=50,
+            headers={"Authorization": "Bearer " + token},
+            json={
+                "model": "openai/gpt-4.1-mini",
+                "temperature": 0,
+                "max_tokens": 1200,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+                ],
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {"name": "impact", "schema": schema},
+                },
+            },
+        )
+        response.raise_for_status()
+        result = json.loads(response.json()["choices"][0]["message"]["content"])
+    else:
+        response = requests.post(
+            "http://127.0.0.1:11434/api/generate",
+            timeout=150,
+            json={
+                "model": "qwen3-coder:30b",
+                "stream": False,
+                "format": schema,
+                "system": system,
+                "prompt": json.dumps(data, ensure_ascii=False),
+                "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 850},
+            },
+        )
+        response.raise_for_status()
+        result = json.loads(response.json()["response"])
     for key, rule in fields.items():
         if rule.get("type") == "array":
             if not isinstance(result[key], list):
@@ -118,7 +144,7 @@ def clean_refs(reply, known):
 
 
 def history():
-    rows = g.db.execute(
+    rows = execute(
         """SELECT t.id,message,name,evidence,reply,sections,pdf IS NOT NULL AS pdf,
         coalesce(status,'pending') AS status, coalesce(correction,evidence) AS effective,
         facts,repeats,period FROM turns t LEFT JOIN reviews ON t.id=turn WHERE chat=? ORDER BY t.id""",
@@ -262,27 +288,63 @@ def respond(rows, message, document, name):
     return "", reply, json.dumps(sections), pdf, None
 
 
+def execute(sql, args=()):
+    if g.pg:
+        return g.db.execute(sql.replace("?", "%s"), args)
+    return g.db.execute(sql, args)
+
+
+def transaction():
+    return g.db.transaction() if g.pg else g.db
+
+
+def lock_chat():
+    if g.pg:
+        execute("SELECT id FROM threads WHERE id=? FOR UPDATE", (g.thread,))
+    else:
+        execute("BEGIN IMMEDIATE")
+
+
 @app.before_request
 def connect():
     if request.method == "POST" and request.headers.get("X-Impact") != "chat":
         abort(403)
     g.owner = request.cookies.get("impact") or secrets.token_urlsafe()
-    path = app.config["DATABASE"]
-    path.parent.mkdir(exist_ok=True)
-    g.db = sqlite3.connect(path)
-    g.db.row_factory = sqlite3.Row
-    g.db.executescript("""
-        CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, chat TEXT, message TEXT,
-            name TEXT, evidence TEXT, reply TEXT, sections TEXT, pdf BLOB);
-        CREATE TABLE IF NOT EXISTS threads(id INTEGER PRIMARY KEY, owner TEXT, chat TEXT UNIQUE,
-            revised INTEGER DEFAULT 0);
-        CREATE TABLE IF NOT EXISTS reviews(turn INTEGER PRIMARY KEY, status TEXT, correction TEXT,
-            facts TEXT, repeats TEXT, period TEXT);
-    """)
-    with g.db:
-        g.db.execute("INSERT OR IGNORE INTO threads(owner,chat) VALUES(?,?)", (g.owner, g.owner))
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", g.owner):
+        g.owner = secrets.token_urlsafe()
+    url = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+    g.pg = bool(url) and not app.testing
+    if os.getenv("VERCEL") and not g.pg:
+        return jsonify(error="Database configuration missing."), 503
+    if g.pg:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        g.db = psycopg.connect(
+            url, row_factory=dict_row, autocommit=True, prepare_threshold=None, connect_timeout=8
+        )
+    else:
+        path = app.config["DATABASE"]
+        path.parent.mkdir(exist_ok=True)
+        g.db = sqlite3.connect(path)
+        g.db.row_factory = sqlite3.Row
+    identity = "SERIAL" if g.pg else "INTEGER"
+    binary = "BYTEA" if g.pg else "BLOB"
+    with transaction():
+        execute(f"""CREATE TABLE IF NOT EXISTS turns(id {identity} PRIMARY KEY, chat TEXT, message TEXT,
+            name TEXT, evidence TEXT, reply TEXT, sections TEXT, pdf {binary})""")
+        execute(f"""CREATE TABLE IF NOT EXISTS threads(id {identity} PRIMARY KEY, owner TEXT, chat TEXT UNIQUE,
+            revised INTEGER DEFAULT 0)""")
+        execute("""CREATE TABLE IF NOT EXISTS reviews(turn INTEGER PRIMARY KEY, status TEXT, correction TEXT,
+            facts TEXT, repeats TEXT, period TEXT)""")
+        execute(
+            "INSERT INTO threads(owner,chat) VALUES(?,?) ON CONFLICT(chat) DO NOTHING",
+            (g.owner, g.owner),
+        )
     thread = request.args.get("thread") or request.headers.get("X-Thread")
-    row = g.db.execute(
+    if thread and not re.fullmatch(r"[0-9]{1,9}", thread):
+        abort(404)
+    row = execute(
         "SELECT * FROM threads WHERE owner=? AND " + ("id=?" if thread else "chat=?"),
         (g.owner, thread or g.owner),
     ).fetchone()
@@ -300,13 +362,20 @@ def close(error):
 @app.get("/")
 def index():
     response = send_file("index.html")
-    response.set_cookie("impact", g.owner, httponly=True, samesite="Strict", max_age=31536000)
+    response.set_cookie(
+        "impact",
+        g.owner,
+        secure=bool(os.getenv("VERCEL")),
+        httponly=True,
+        samesite="Strict",
+        max_age=31536000,
+    )
     return response
 
 
 @app.get("/threads")
 def threads():
-    rows = g.db.execute(
+    rows = execute(
         """SELECT threads.id,
         (SELECT substr(coalesce(nullif(name,''),message),1,55) FROM turns WHERE turns.chat=threads.chat
          ORDER BY id LIMIT 1) AS title FROM threads WHERE owner=? ORDER BY id DESC""",
@@ -317,24 +386,28 @@ def threads():
 
 @app.post("/new")
 def new():
-    with g.db:
-        cur = g.db.execute(
-            "INSERT INTO threads(owner,chat) VALUES(?,?)", (g.owner, secrets.token_urlsafe())
+    with transaction():
+        cur = execute(
+            "INSERT INTO threads(owner,chat) VALUES(?,?) RETURNING id",
+            (g.owner, secrets.token_urlsafe()),
         )
-    return jsonify(id=cur.lastrowid)
+        number = cur.fetchone()["id"]
+    return jsonify(id=number)
 
 
 @app.get("/pdf/<int:number>")
 def download(number):
-    row = g.db.execute("SELECT pdf FROM turns WHERE chat=? AND id=?", (g.chat, number)).fetchone()
-    if not row or not row[0]:
+    row = execute("SELECT pdf FROM turns WHERE chat=? AND id=?", (g.chat, number)).fetchone()
+    if not row or not row["pdf"]:
         abort(404)
-    return send_file(io.BytesIO(row[0]), download_name="Impact-Analysis.pdf", as_attachment=True)
+    return send_file(
+        io.BytesIO(row["pdf"]), download_name="Impact-Analysis.pdf", as_attachment=True
+    )
 
 
 def save_review(idx, status, correction, facts, repeats, period):
-    g.db.execute(
-        "INSERT OR REPLACE INTO reviews VALUES(?,?,?,?,?,?)",
+    execute(
+        "INSERT INTO reviews VALUES(?,?,?,?,?,?) ON CONFLICT(turn) DO UPDATE SET status=excluded.status, correction=excluded.correction, facts=excluded.facts, repeats=excluded.repeats, period=excluded.period",
         (idx, status, correction, json.dumps(facts), json.dumps(repeats), period),
     )
 
@@ -363,40 +436,44 @@ def review(idx):
             facts, repeats = analyse(text, r["name"])
         except (requests.RequestException, KeyError, ValueError, TypeError):
             return jsonify(error="Could not analyse the correction. Please retry."), 502
-    g.db.execute("BEGIN IMMEDIATE")
-    rows = history()
-    if status == "approved":
-        keys = [(normal(f["scope"]), normal(f["metric"])) for f in facts]
-        if len(keys) != len(set(keys)):
-            return jsonify(
-                error="Repeated measure for the same event. Distinguish the locations or dates, or consolidate the figures."
-            ), 409
-        if repeats:
-            return jsonify(
-                error="Resolve matching rows by removing copies or adding distinguishing details."
-            ), 409
-        if (
-            sum(len(x["effective"]) for x in rows if x["id"] != idx and x["status"] == "approved")
-            + len(text)
-            > LIMIT
-        ):
-            return jsonify(error="Approved evidence would exceed 12,000 characters."), 400
-        for other in rows:
-            if other["id"] == idx or other["status"] != "approved" or period != other["period"]:
-                continue
-            if normal(text.removeprefix(r["name"] + "\n")) == normal(
-                other["effective"].removeprefix(other["name"] + "\n")
+    with transaction():
+        lock_chat()
+        rows = history()
+        if status == "approved":
+            keys = [(normal(f["scope"]), normal(f["metric"])) for f in facts]
+            if len(keys) != len(set(keys)):
+                return jsonify(
+                    error="Repeated measure for the same event. Distinguish the locations or dates, or consolidate the figures."
+                ), 409
+            if repeats:
+                return jsonify(
+                    error="Resolve matching rows by removing copies or adding distinguishing details."
+                ), 409
+            if (
+                sum(
+                    len(x["effective"])
+                    for x in rows
+                    if x["id"] != idx and x["status"] == "approved"
+                )
+                + len(text)
+                > LIMIT
             ):
-                return jsonify(
-                    error=f"Already approved as [{other['id']}]. Exclude this copy."
-                ), 409
-            if any((normal(f["scope"]), normal(f["metric"])) in keys for f in other["facts"]):
-                return jsonify(
-                    error=f"Overlaps approved source [{other['id']}]. Consolidate into one source or distinguish the events."
-                ), 409
-    with g.db:
+                return jsonify(error="Approved evidence would exceed 12,000 characters."), 400
+            for other in rows:
+                if other["id"] == idx or other["status"] != "approved" or period != other["period"]:
+                    continue
+                if normal(text.removeprefix(r["name"] + "\n")) == normal(
+                    other["effective"].removeprefix(other["name"] + "\n")
+                ):
+                    return jsonify(
+                        error=f"Already approved as [{other['id']}]. Exclude this copy."
+                    ), 409
+                if any((normal(f["scope"]), normal(f["metric"])) in keys for f in other["facts"]):
+                    return jsonify(
+                        error=f"Overlaps approved source [{other['id']}]. Consolidate into one source or distinguish the events."
+                    ), 409
         save_review(idx, status, text, facts, repeats, period)
-        g.db.execute(
+        execute(
             "UPDATE threads SET revised=(SELECT max(id) FROM turns WHERE chat=?) WHERE id=?",
             (g.chat, g.thread),
         )
@@ -444,19 +521,18 @@ def chat():
             return jsonify(error=str(exc)), 400
         return jsonify(error="Incomplete AI response. Please retry."), 502
     except (requests.RequestException, KeyError, TypeError):
-        return jsonify(error="AI unavailable. Check Ollama and qwen3-coder:30b, then retry."), 503
-    with g.db:
-        g.db.execute("BEGIN IMMEDIATE")
+        return jsonify(error="AI unavailable. Check the model connection and retry."), 503
+    with transaction():
+        lock_chat()
         if history() != rows:
             return jsonify(error="This chat changed. Reload before retrying."), 409
-        cur = g.db.execute(
-            "INSERT INTO turns VALUES(NULL,?,?,?,?,?,?,?)",
+        cur = execute(
+            "INSERT INTO turns(chat,message,name,evidence,reply,sections,pdf) VALUES(?,?,?,?,?,?,?) RETURNING id",
             (g.chat, message, name, evidence, reply, sections, pdf),
         )
+        number = cur.fetchone()["id"]
         if evidence:
-            save_review(
-                cur.lastrowid, "pending", None, facts, repeats, date.today().isoformat()[:7]
-            )
+            save_review(number, "pending", None, facts, repeats, date.today().isoformat()[:7])
     return jsonify(ok=True)
 
 
