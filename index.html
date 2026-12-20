@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Impact Analysis · Field assistant</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#dfe8e4;color:#183a34;font:16px/1.5 system-ui,sans-serif}
+main{max-width:840px;margin:auto;height:100dvh;display:flex;flex-direction:column;background:#f5f3e9 radial-gradient(#36594714 1px,transparent 1px) 0 0/18px 18px;box-shadow:0 0 44px #143c3412}
+header,form,.tools,.row,button{display:flex;align-items:center;gap:10px}
+header{padding:18px 24px;background:#07594f;color:white}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.logo{background:#c8f4cf;color:#07594f;padding:9px;border-radius:50%;width:46px;height:46px}
+strong{font-size:18px}small{display:block;font-size:12px;color:#caeae2}
+button,a{cursor:pointer;font:inherit;color:#07594f}
+button{border:0;background:transparent;padding:10px;border-radius:24px;font-size:14px;font-weight:600;justify-content:center}
+button:hover{background:#16756613}button:disabled{opacity:.55;cursor:wait}
+#fresh{margin-left:auto;color:white;border:1px solid #ffffff55;padding:8px 13px}
+#log{overflow:auto;padding:24px 5%;flex:1}
+article{white-space:pre-wrap;overflow-wrap:anywhere;width:fit-content;max-width:85%;background:white;padding:13px 17px;border-radius:3px 17px 17px;margin-bottom:14px;box-shadow:0 1px 3px #29443c1c}
+.mine{margin-left:auto;background:#d9f8cd;border-radius:17px 3px 17px 17px}
+a,summary{display:block;color:#096858;font-weight:600;cursor:pointer;margin-top:6px}
+details{font-size:13px}
+footer{background:#f8faf9;padding:12px 18px 18px}
+.tools{margin-bottom:10px}
+.tools button{padding:7px 14px;background:white;border:1px solid #cbdbd6}
+.row{flex:1;background:white;border-radius:25px;border:1px solid #cadbd6;padding:4px;gap:2px}
+textarea{font:inherit;resize:none;flex:1;min-width:0;border:0;padding:5px 12px 5px 2px;border-radius:16px;max-height:132px}
+#send{background:#087769;color:white;width:50px;height:50px}
+#pending{overflow-wrap:anywhere;font-size:14px;color:#07594f}
+#error{color:#942e1d}
+@media(max-width:520px){header{padding:12px}article{max-width:95%}footer{padding:10px}.logo{width:38px;height:38px}strong{font-size:16px}#fresh{font-size:12px}}
+</style>
+<main>
+<header>
+<svg class="logo" viewBox="0 0 24 24"><path d="M12 21v-8Q12 3 22 3Q22 13 12 13M12 17Q2 17 2 7Q12 7 12 17"/></svg>
+<div><strong>Impact Analysis</strong><small>Field assistant · Local AI</small></div>
+<button id="fresh">＋ New chat</button>
+</header>
+<section id="log" role="log" aria-label="Conversation"></section>
+<footer>
+<div class="tools"><button data-msg="report">Generate report</button><button data-msg="pdf">Get PDF</button></div>
+<div id="pending"></div><div id="error" role="alert"></div>
+<form>
+<div class="row">
+<input type="file" hidden id="file" accept=".doc,.docx,.csv,.txt,.xlsx,.pdf">
+<button type="button" id="attach" aria-label="Attach a file" title="CSV, XLSX, Word, TXT or PDF"><svg viewBox="0 0 24 24"><path d="M21 11 12 20A6 6 0 0 1 3.5 11.5L13 2a4 4 0 0 1 5.7 5.7L9 17.4a2 2 0 0 1-2.8-2.8L15 6"/></svg></button>
+<textarea rows="1" id="input" placeholder="Share an update or ask a question" aria-label="Message"></textarea>
+</div>
+<button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="m3 3 19 9-19 9 3-9zM6 12h16"/></svg></button>
+</form>
+</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), log=$('#log'), input=$('#input'), file=$('#file'), errorBox=$('#error')
+const headers={'X-Impact':'chat'}
+function bubble(text,mine=false){
+ const b=document.createElement('article')
+ b.textContent=text
+ if(mine)b.className='mine'
+ log.append(b)
+ return b
+}
+async function load(){
+ const rows=await (await fetch('/chat')).json()
+ log.replaceChildren()
+ bubble("Hi! I’m your field assistant. Send me notes or attach a CSV, Excel, Word, TXT or text PDF. I can compare updates, answer questions and draft a one-page report.\n\nUse fictional data only.")
+ for(const r of rows){
+  const b=bubble([r.name&&'📎 '+r.name,r.message].filter(Boolean).join('\n'),true)
+  if(r.evidence){
+   const d=document.createElement('details')
+   d.innerHTML='<summary>Source ['+r.id+']</summary>'
+   d.append(r.evidence)
+   b.append(d)
+  }
+  const reply=bubble(r.reply)
+  if(r.pdf){
+   const a=document.createElement('a')
+   a.href='/pdf/'+r.id
+   a.textContent='↓ Download PDF'
+   reply.append(a)
+  }
+ }
+ log.scrollTop=log.scrollHeight
+}
+$('#attach').onclick=()=>file.click()
+file.onchange=()=>{
+ $('#pending').replaceChildren()
+ if(file.files.length){
+  const remove=document.createElement('button')
+  remove.textContent='× '+file.files[0].name
+  remove.onclick=()=>{file.value='';file.onchange()}
+  $('#pending').append(remove)
+ }
+}
+input.oninput=()=>{input.style.height='auto';input.style.height=input.scrollHeight+'px'}
+input.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit()}
+}
+async function send(msg){
+ const f=file.files[0]
+ if((!msg&&!f)||input.disabled)return
+ const body=new FormData()
+ body.append('message',msg)
+ if(f)body.append('file',f)
+ const controls=document.querySelectorAll('button,textarea')
+ controls.forEach(c=>c.disabled=true)
+ errorBox.textContent=''
+ const outgoing=bubble([f&&'📎 '+f.name,msg].filter(Boolean).join('\n'),true)
+ const thinking=bubble('Thinking…')
+ log.scrollTop=log.scrollHeight
+ try{
+  const r=await fetch('/chat',{method:'POST',headers,body})
+  if(!r.ok)throw Error(r.status===413?'Choose a file under 4 MB.':(await r.json()).error)
+  input.value=file.value=''
+  file.onchange()
+  input.oninput()
+  await load()
+ }catch(e){
+  outgoing.remove();thinking.remove()
+  errorBox.textContent=e.message||'Please check the server and retry.'
+ }finally{controls.forEach(c=>c.disabled=false);input.focus()}
+}
+$('form').onsubmit=e=>{e.preventDefault();send(input.value.trim())}
+document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>send([input.value.trim(),b.dataset.msg].filter(Boolean).join('\n')))
+$('#fresh').onclick=async()=>{
+ if(confirm('Start a new chat? This chat will stay on disk but will no longer be accessible here.')){
+  if((await fetch('/new',{method:'POST',headers})).ok)location.reload()
+ }
+}
+load().catch(()=>errorBox.textContent='Could not load the conversation. Reload to retry.')
+</script>
+</html>

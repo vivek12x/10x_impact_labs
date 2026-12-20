@@ -1,4 +1,34 @@
-# Impact Analysis on the Twilio WhatsApp Sandbox
+# Impact Analysis
+
+A local chat for NGO programme reporting. Add fictional field notes, paste conversations or attach a file. Ask questions, request a programme update, then send `pdf` to download it.
+
+## Run locally
+
+Use Python 3.11+ and Ollama running locally with `qwen3-coder:30b` installed.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py
+```
+
+Open [Impact Analysis](http://127.0.0.1:8010). Run tests with `.venv/bin/python -m unittest`.
+
+## Example
+
+1. Attach a CSV with columns `Village,Attended` and a row `Rampur,85`.
+2. Send “The field officer estimated 90 attended in Rampur.”
+3. Ask “Which figures need verification?”
+4. Send `report` and then `pdf`. Check citations against the expandable sources.
+
+The Python server extracts CSV, TXT, XLSX, DOCX and text PDF content. Legacy DOC uses macOS textutil. Use small files under 4 MB and 12,000 source characters per chat. No OCR. Use English for PDF output. AI can misinterpret data or citations. Review figures before sharing.
+
+Messages, extracted text and PDFs stay in local SQLite at `.impact-data/chat.db`. The browser cookie selects a conversation. Starting a new chat leaves the old data on disk. Keep this development server on loopback. Use fictional data only.
+
+---
+
+## Optional legacy Twilio integration
+
 
 Send field updates over WhatsApp and request a report at any time. Python stores each signed message in SQLite. Ollama groups the original statements and ReportLab generates a one-page PDF.
 
