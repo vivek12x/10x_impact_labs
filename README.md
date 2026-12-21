@@ -25,7 +25,7 @@ Open [Impact Analysis](http://127.0.0.1:8010/) in your browser. Keep Ollama and 
 
 ## Try the example
 
-Choose **Try the Rampur example** in a new chat to load both inputs, then skip to step 2. To try the same workflow manually, use fictional data only. Save the following as `register.csv` and attach it in a new chat.
+Use fictional data only. Save the following as `register.csv` and attach it in a new chat.
 
 ```csv
 Village,Attended,Accounts opened
