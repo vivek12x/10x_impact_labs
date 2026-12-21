@@ -25,56 +25,29 @@ app = Flask(__name__, static_folder=None)
 app.config.update(
     MAX_CONTENT_LENGTH=4 * 1024 * 1024,
     DATABASE=Path(".impact-data/chat.db"),
-    TRUSTED_HOSTS=None if os.getenv("VERCEL") else ["localhost", "127.0.0.1"],
+    TRUSTED_HOSTS=["localhost", "127.0.0.1"],
 )
 
 
 def ask(data, fields, system):
     schema = {"type": "object", "properties": fields, "required": list(fields)}
-    if os.getenv("VERCEL"):
-        token = os.getenv("OPENROUTER_API_KEY")
-        if not token:
-            raise requests.RequestException("Missing OpenRouter key")
-        response = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            timeout=25,
-            headers={"Authorization": "Bearer " + token},
-            json={
-                "models": ["z-ai/glm-5.3:free", "liquid/lfm-3-1.7b:free"],
-                "provider": {
-                    "require_parameters": True,
-                    "max_price": {"prompt": 0, "completion": 0},
-                },
-                "reasoning": {"effort": "low"},
-                "temperature": 0,
-                "max_tokens": 2500,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-                ],
-                "response_format": {
-                    "type": "json_schema",
-                    "json_schema": {"name": "impact", "schema": schema},
-                },
-            },
-        )
-        response.raise_for_status()
-        result = json.loads(response.json()["choices"][0]["message"]["content"])
-    else:
-        response = requests.post(
-            "http://127.0.0.1:11434/api/generate",
-            timeout=150,
-            json={
-                "model": "qwen3-coder:30b",
-                "stream": False,
-                "format": schema,
-                "system": system,
-                "prompt": json.dumps(data, ensure_ascii=False),
-                "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 850},
-            },
-        )
-        response.raise_for_status()
-        result = json.loads(response.json()["response"])
+    model = os.getenv("OLLAMA_MODEL", "qwen3-coder:30b")
+    if "cloud" in model.casefold():
+        raise ValueError("Use a local Ollama model.")
+    response = requests.post(
+        "http://127.0.0.1:11434/api/generate",
+        timeout=150,
+        json={
+            "model": model,
+            "stream": False,
+            "format": schema,
+            "system": system,
+            "prompt": json.dumps(data, ensure_ascii=False),
+            "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 850},
+        },
+    )
+    response.raise_for_status()
+    result = json.loads(response.json()["response"])
     for key, rule in fields.items():
         if rule.get("type") == "array":
             if not isinstance(result[key], list):
@@ -162,7 +135,7 @@ def clean_refs(reply, known):
 
 
 def history():
-    rows = execute(
+    rows = g.db.execute(
         """SELECT t.id,message,name,evidence,reply,sections,pdf IS NOT NULL AS pdf,
         coalesce(status,'pending') AS status, coalesce(correction,evidence) AS effective,
         facts,repeats,period FROM turns t LEFT JOIN reviews ON t.id=turn WHERE chat=? ORDER BY t.id""",
@@ -272,7 +245,7 @@ def respond(rows, message, document, name):
         kind = answer["intent"]
         if message.lower().startswith("field note:") or (
             kind in ("report", "pdf")
-            and not re.search(r"\b(report|pdf|export|summary)\b", message, re.I)
+            and not re.search(r"\b(report|pdf|export|summary)\b", message, re.IGNORECASE)
             and (document or answer["facts"])
         ):
             kind = "update"
@@ -282,7 +255,9 @@ def respond(rows, message, document, name):
             evidence = (message + "\n" + evidence).strip()
         if kind in ("chat", "update"):
             reply = clean_refs(answer["reply"].replace("[message]", ""), sources)
-            if kind == "update" and re.search(r"\b(?:scope|metric|quote|count):", reply, re.I):
+            if kind == "update" and re.search(
+                r"\b(?:scope|metric|quote|count):", reply, re.IGNORECASE
+            ):
                 reply = "I saved your update for review."
             if evidence and len(evidence) + sum(map(len, sources.values())) > LIMIT:
                 raise ValueError("This would exceed 12,000 source characters. Start a new chat.")
@@ -362,23 +337,6 @@ def respond(rows, message, document, name):
     return "", reply, json.dumps(sections), pdf, None
 
 
-def execute(sql, args=()):
-    if g.pg:
-        return g.db.execute(sql.replace("?", "%s"), args)
-    return g.db.execute(sql, args)
-
-
-def transaction():
-    return g.db.transaction() if g.pg else g.db
-
-
-def lock_chat():
-    if g.pg:
-        execute("SELECT id FROM threads WHERE id=? FOR UPDATE", (g.thread,))
-    else:
-        execute("BEGIN IMMEDIATE")
-
-
 @app.before_request
 def connect():
     if request.method == "POST" and request.headers.get("X-Impact") != "chat":
@@ -386,39 +344,25 @@ def connect():
     g.owner = request.cookies.get("impact") or secrets.token_urlsafe()
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", g.owner):
         g.owner = secrets.token_urlsafe()
-    url = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
-    g.pg = bool(url) and not app.testing
-    if os.getenv("VERCEL") and not g.pg:
-        return jsonify(error="Database configuration missing."), 503
-    if g.pg:
-        import psycopg
-        from psycopg.rows import dict_row
-
-        g.db = psycopg.connect(
-            url, row_factory=dict_row, autocommit=True, prepare_threshold=None, connect_timeout=8
-        )
-    else:
-        path = app.config["DATABASE"]
-        path.parent.mkdir(exist_ok=True)
-        g.db = sqlite3.connect(path)
-        g.db.row_factory = sqlite3.Row
-    identity = "SERIAL" if g.pg else "INTEGER"
-    binary = "BYTEA" if g.pg else "BLOB"
-    with transaction():
-        execute(f"""CREATE TABLE IF NOT EXISTS turns(id {identity} PRIMARY KEY, chat TEXT, message TEXT,
-            name TEXT, evidence TEXT, reply TEXT, sections TEXT, pdf {binary})""")
-        execute(f"""CREATE TABLE IF NOT EXISTS threads(id {identity} PRIMARY KEY, owner TEXT, chat TEXT UNIQUE,
+    path = app.config["DATABASE"]
+    path.parent.mkdir(exist_ok=True)
+    g.db = sqlite3.connect(path)
+    g.db.row_factory = sqlite3.Row
+    with g.db:
+        g.db.execute("""CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, chat TEXT, message TEXT,
+            name TEXT, evidence TEXT, reply TEXT, sections TEXT, pdf BLOB)""")
+        g.db.execute("""CREATE TABLE IF NOT EXISTS threads(id INTEGER PRIMARY KEY, owner TEXT, chat TEXT UNIQUE,
             revised INTEGER DEFAULT 0)""")
-        execute("""CREATE TABLE IF NOT EXISTS reviews(turn INTEGER PRIMARY KEY, status TEXT, correction TEXT,
+        g.db.execute("""CREATE TABLE IF NOT EXISTS reviews(turn INTEGER PRIMARY KEY, status TEXT, correction TEXT,
             facts TEXT, repeats TEXT, period TEXT)""")
-        execute(
+        g.db.execute(
             "INSERT INTO threads(owner,chat) VALUES(?,?) ON CONFLICT(chat) DO NOTHING",
             (g.owner, g.owner),
         )
     thread = request.args.get("thread") or request.headers.get("X-Thread")
     if thread and not re.fullmatch(r"[0-9]{1,9}", thread):
         abort(404)
-    row = execute(
+    row = g.db.execute(
         "SELECT * FROM threads WHERE owner=? AND " + ("id=?" if thread else "chat=?"),
         (g.owner, thread or g.owner),
     ).fetchone()
@@ -439,7 +383,6 @@ def index():
     response.set_cookie(
         "impact",
         g.owner,
-        secure=bool(os.getenv("VERCEL")),
         httponly=True,
         samesite="Strict",
         max_age=31536000,
@@ -449,7 +392,7 @@ def index():
 
 @app.get("/threads")
 def threads():
-    rows = execute(
+    rows = g.db.execute(
         """SELECT threads.id,
         (SELECT substr(coalesce(nullif(name,''),message),1,55) FROM turns WHERE turns.chat=threads.chat
          ORDER BY id LIMIT 1) AS title FROM threads WHERE owner=? ORDER BY id DESC""",
@@ -460,8 +403,8 @@ def threads():
 
 @app.post("/new")
 def new():
-    with transaction():
-        cur = execute(
+    with g.db:
+        cur = g.db.execute(
             "INSERT INTO threads(owner,chat) VALUES(?,?) RETURNING id",
             (g.owner, secrets.token_urlsafe()),
         )
@@ -471,7 +414,7 @@ def new():
 
 @app.get("/pdf/<int:number>")
 def download(number):
-    row = execute("SELECT pdf FROM turns WHERE chat=? AND id=?", (g.chat, number)).fetchone()
+    row = g.db.execute("SELECT pdf FROM turns WHERE chat=? AND id=?", (g.chat, number)).fetchone()
     if not row or not row["pdf"]:
         abort(404)
     return send_file(
@@ -480,7 +423,7 @@ def download(number):
 
 
 def save_review(idx, status, correction, facts, repeats, period):
-    execute(
+    g.db.execute(
         "INSERT INTO reviews VALUES(?,?,?,?,?,?) ON CONFLICT(turn) DO UPDATE SET status=excluded.status, correction=excluded.correction, facts=excluded.facts, repeats=excluded.repeats, period=excluded.period",
         (
             idx,
@@ -519,8 +462,8 @@ def review(idx):
             facts, repeats = analyse(text, r["name"])
         except (requests.RequestException, KeyError, ValueError, TypeError):
             return jsonify(error="Could not analyse the correction. Please retry."), 502
-    with transaction():
-        lock_chat()
+    with g.db:
+        g.db.execute("BEGIN IMMEDIATE")
         rows = history()
         if status == "approved":
             keys = [(normal(f["scope"]), normal(f["metric"])) for f in facts]
@@ -556,7 +499,7 @@ def review(idx):
                         error=f"Overlaps approved source [{other['id']}]. Consolidate into one source or distinguish the events."
                     ), 409
         save_review(idx, status, text, facts, repeats, period)
-        execute(
+        g.db.execute(
             "UPDATE threads SET revised=(SELECT max(id) FROM turns WHERE chat=?) WHERE id=?",
             (g.chat, g.thread),
         )
@@ -604,12 +547,14 @@ def chat():
             return jsonify(error=str(exc)), 400
         return jsonify(error="Incomplete AI response. Please retry."), 502
     except (requests.RequestException, KeyError, TypeError):
-        return jsonify(error="AI unavailable. Check the model connection and retry."), 503
-    with transaction():
-        lock_chat()
+        return jsonify(
+            error="Start Ollama and check that the local model is installed, then retry."
+        ), 503
+    with g.db:
+        g.db.execute("BEGIN IMMEDIATE")
         if history() != rows:
             return jsonify(error="This chat changed. Reload before retrying."), 409
-        cur = execute(
+        cur = g.db.execute(
             "INSERT INTO turns(chat,message,name,evidence,reply,sections,pdf) VALUES(?,?,?,?,?,?,?) RETURNING id",
             (g.chat, message, name, evidence, reply, sections, pdf),
         )

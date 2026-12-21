@@ -117,24 +117,16 @@ class ChatTests(unittest.TestCase):
         self.assertFalse(validate("12 attended [2].", {"1": "12 attended"}))
         self.assertTrue(validate("12 attended [1].", {"1": "12 attended"}))
 
-    @patch.dict("os.environ", {"VERCEL": "1", "OPENROUTER_API_KEY": "demo"})
+    @patch.dict("os.environ", {"OLLAMA_MODEL": "demo-local"})
     @patch("app.requests.post")
-    def test_free_router(self, post):
+    def test_local_model(self, post):
         from app import ask
 
-        post.return_value.json.return_value = {
-            "choices": [{"message": {"content": '{"reply":"Confirmed"}'}}]
-        }
-        with app.test_request_context("/"):
-            result = ask({"message": "Test"}, {"reply": {"type": "string"}}, "Test")
+        post.return_value.json.return_value = {"response": '{"reply":"Confirmed"}'}
+        result = ask({"message": "Test"}, {"reply": {"type": "string"}}, "Test")
         self.assertEqual(result["reply"], "Confirmed")
-        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer demo")
-        self.assertEqual(post.call_args.kwargs["json"]["response_format"]["type"], "json_schema")
-        self.assertTrue(all(m.endswith(":free") for m in post.call_args.kwargs["json"]["models"]))
-        self.assertEqual(
-            post.call_args.kwargs["json"]["provider"]["max_price"], {"prompt": 0, "completion": 0}
-        )
-        self.assertEqual(self.client.get("/").status_code, 503)
+        self.assertEqual(post.call_args.args[0], "http://127.0.0.1:11434/api/generate")
+        self.assertEqual(post.call_args.kwargs["json"]["model"], "demo-local")
 
     @patch("app.ask")
     def test_explicit_note(self, ask):

@@ -1,5 +1,0 @@
-{
-  "functions": {
-    "app.py": { "includeFiles": "index.html", "maxDuration": 120 }
-  }
-}

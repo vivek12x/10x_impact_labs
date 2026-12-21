@@ -53,7 +53,7 @@ button.approve:disabled{background:#e2f2eb;border-color:#aecfc1;color:#24594b;op
 <main>
 <header>
 <svg class="logo" viewBox="0 0 24 24"><path d="M12 21v-8Q12 3 22 3Q22 13 12 13M12 17Q2 17 2 7Q12 7 12 17"/></svg>
-<div><strong>Impact Analysis</strong><small>Field assistant · AI</small></div>
+<div><strong>Impact Analysis</strong><small>Field assistant · Local AI</small></div>
 <select id="threads" aria-label="Chat history"></select><button id="fresh">＋ New chat</button>
 </header>
 <section id="log" role="log" aria-label="Conversation"></section>
@@ -221,7 +221,7 @@ async function load(){
  const approved=rows.filter(r=>r.evidence&&r.status==='approved').length
  $('#reviewBtn').textContent=pending?'Review · '+pending+' pending':approved?'Review · '+approved+' approved':'Review'
  log.replaceChildren()
- bubble("Hi! I’m your field assistant. Send me notes or attach a CSV, Excel, Word, TXT or text PDF. I can compare updates, answer questions and draft a one-page report.\n\nUse fictional data only. Hosted chats send content to an AI provider.")
+ bubble("Hi! I’m your field assistant. Send me notes or attach a CSV, Excel, Word, TXT or text PDF. I can compare updates, answer questions and draft a one-page report.\n\nUse fictional data only. This chat runs locally.")
  for(const r of rows){
   const b=bubble([r.name&&'📎 '+r.name,r.message].filter(Boolean).join('\n'),true)
   if(r.evidence){

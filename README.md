@@ -12,16 +12,53 @@ Impact Analysis brings the register and the message into one local chat. It flag
 
 ## Run locally
 
-Use Python 3.11 or newer and [Ollama](https://ollama.com/) running on the same computer. The tested model is a large download of about 18 GB. The commands below assume macOS or Linux and a terminal in the repository root.
+Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Ollama](https://ollama.com/download). You can use [Git](https://git-scm.com/downloads) or extract a source ZIP. The app uses a local model and SQLite. No API key, cloud account or database setup is required.
+
+### 1. Start Ollama
+
+Open the Ollama desktop app. If it is not already running as an app or service, run `ollama serve` in a separate terminal and leave it open.
+
+The tested model is about 18 GB to download and needs enough free memory to run. In a new terminal, download it once and confirm it appears in the list.
 
 ```sh
 ollama pull qwen3-coder:30b
+ollama list
+```
+
+If the computer cannot run the default model, use a smaller locally installed Ollama model that supports JSON output. Set `OLLAMA_MODEL` to its exact name from `ollama list` in the terminal that starts the app. For example, after downloading `qwen3:4b`, run `export OLLAMA_MODEL=qwen3:4b` on macOS or Linux, or `$env:OLLAMA_MODEL = "qwen3:4b"` in PowerShell. Smaller models may give different results.
+
+### 2. Get the source
+
+With repository access, run the following commands. If you received a ZIP, extract it and open a terminal in the folder containing `app.py` instead.
+
+```sh
+git clone https://github.com/vivek12x/10x_impact_labs.git
+cd 10x_impact_labs
+```
+
+### 3. Install and launch
+
+**macOS or Linux**
+
+```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python app.py
 ```
 
-Open [Impact Analysis](http://127.0.0.1:8010/) in your browser. Keep Ollama and the Python server running. No messaging account or external AI key is required.
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+### 4. Open the chat
+
+Visit [http://127.0.0.1:8010](http://127.0.0.1:8010) on the same computer. Leave the app terminal and Ollama running. The first reply may take longer while the model loads. Stop the app with **Ctrl+C**. To restart, run only the last command for your operating system.
+
+If the AI is unavailable, check `ollama list` and the selected model, then retry. A report labelled **Evidence only** contains approved source excerpts without AI interpretation. Once Ollama is ready, request a fresh report.
 
 ## Try the example
 
@@ -61,6 +98,7 @@ A number can appear in a source and still describe the wrong thing. During testi
 | Meta WhatsApp Cloud API | The test business account was locked and returned error `131031`. We could not verify two-way delivery. | Tried a sandbox to test the same workflow over WhatsApp. |
 | Twilio WhatsApp trial | The backend received four messages. Custom text replies failed with `21654` because the trial required a content template. The PDF also failed to reach the phone. | Moved delivery into the browser so the user could receive free-form replies and download reports directly. |
 | First browser chat | It generated reports, but a correction was hard to trace and starting a new chat hid the previous conversation. | Added source review, saved decisions, linked charts and reopenable conversations. |
+| Hosted demo | Free AI requests sometimes timed out or hit rate limits during report generation. | Returned to local Ollama and SQLite so reviewers can run the workflow on their own machines. |
 
 ## Code map
 
@@ -79,16 +117,10 @@ A number can appear in a source and still describe the wrong thing. During testi
 .venv/bin/python -m unittest -v
 ```
 
-The tests use temporary databases and simulated model responses. They cover review decisions, corrections, month filters, citation checks, chat isolation, invalid input and PDF generation. Use the Rampur example above to check the actual model.
+On Windows, run `.\.venv\Scripts\python.exe -m unittest -v`. The tests use temporary databases and simulated model responses. They cover review decisions, corrections, month filters, citation checks, chat isolation, invalid input and PDF generation. Use the Rampur example above to check the actual model.
 
 ## Local storage and limits
 
 - **Inputs** — CSV, XLSX, TXT, DOCX and text-based PDF. Legacy DOC requires macOS `textutil`. Keep requests under 4 MB and source text within 12,000 characters per chat. Scanned pages require transcription.
 - **Storage** — Messages, extracted text, decisions and PDFs stay in an unencrypted local SQLite database at `.impact-data/chat.db`. Git ignores it. Clearing the browser cookie loses access to the history. Keep the development server local.
 - **Next evaluation** — Test repeated visits across several registers against a manually checked list of participants. Measure missed duplicates and false matches separately before using the tool to estimate unique reach across programmes.
-
-## Vercel deployment
-
-Deploy the repository root as Flask. Connect a dedicated, empty PostgreSQL database through `DATABASE_URL` or `POSTGRES_URL`. Use the pooled SSL connection string. The app creates its tables on first use. Local chat files are excluded from deployment.
-
-Set `OPENROUTER_API_KEY` as a sensitive production variable. Hosted chat uses OpenRouter with a free-only model and a zero price ceiling for input and output tokens. Availability depends on free capacity and the daily request quota. Messages and document extracts go to the hosted model and PostgreSQL. Use synthetic data only. Convert legacy DOC files to DOCX before uploading on Vercel.
