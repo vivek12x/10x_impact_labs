@@ -130,7 +130,7 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(result["reply"], "Confirmed")
         self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer demo")
         self.assertEqual(post.call_args.kwargs["json"]["response_format"]["type"], "json_schema")
-        self.assertTrue(post.call_args.kwargs["json"]["model"].endswith(":free"))
+        self.assertTrue(all(m.endswith(":free") for m in post.call_args.kwargs["json"]["models"]))
         self.assertEqual(
             post.call_args.kwargs["json"]["provider"]["max_price"], {"prompt": 0, "completion": 0}
         )
@@ -143,3 +143,13 @@ class ChatTests(unittest.TestCase):
         row = self.client.get("/chat").json[-1]
         self.assertEqual(row["status"], "pending")
         self.assertEqual(row["facts"][0]["count"], 90)
+
+    @patch("app.ask")
+    def test_restore_unchanged_source_without_ai(self, ask):
+        ask.return_value = {"intent": "update", "reply": "Recorded.", "facts": []}
+        note = "Field note: In Lakeview 24 students attended."
+        self.send(note)
+        ask.side_effect = AssertionError("Unchanged evidence needs no inference")
+        for status in ["approved", "excluded", "approved"]:
+            self.assertEqual(self.review(1, note, status).status_code, 200)
+            self.assertEqual(self.client.get("/chat").json[0]["status"], status)

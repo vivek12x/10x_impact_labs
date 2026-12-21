@@ -40,7 +40,7 @@ def ask(data, fields, system):
             timeout=50,
             headers={"Authorization": "Bearer " + token},
             json={
-                "model": "z-ai/glm-5.3:free",
+                "models": ["z-ai/glm-5.3:free", "liquid/lfm-3-1.7b:free"],
                 "provider": {
                     "require_parameters": True,
                     "max_price": {"prompt": 0, "completion": 0},
@@ -175,6 +175,7 @@ def history():
             r["reply"] = clean_refs(r["reply"], known)
         if r["evidence"]:
             known.add(str(r["id"]))
+        r["needs_analysis"] = r["facts"] is None
         for k in ("facts", "repeats"):
             r[k] = json.loads(r[k] or "[]")
     flags = issues(result)
@@ -428,7 +429,14 @@ def download(number):
 def save_review(idx, status, correction, facts, repeats, period):
     execute(
         "INSERT INTO reviews VALUES(?,?,?,?,?,?) ON CONFLICT(turn) DO UPDATE SET status=excluded.status, correction=excluded.correction, facts=excluded.facts, repeats=excluded.repeats, period=excluded.period",
-        (idx, status, correction, json.dumps(facts), json.dumps(repeats), period),
+        (
+            idx,
+            status,
+            correction,
+            json.dumps(facts) if facts is not None else None,
+            json.dumps(repeats),
+            period,
+        ),
     )
 
 
@@ -448,10 +456,12 @@ def review(idx):
         or len(text) > LIMIT
     ):
         return jsonify(error="Check the source text and month."), 400
+    text = text.replace("\r\n", "\n")
     facts, repeats = r["facts"], r["repeats"]
-    if status == "approved" and (
-        text != r["effective"] or not r["period"] or r["status"] == "excluded"
-    ):
+    changed = text != r["effective"].replace("\r\n", "\n") or r["needs_analysis"]
+    if status == "excluded" and changed:
+        facts, repeats = None, []
+    if status == "approved" and changed:
         try:
             facts, repeats = analyse(text, r["name"])
         except (requests.RequestException, KeyError, ValueError, TypeError):
