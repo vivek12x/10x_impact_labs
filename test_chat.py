@@ -153,3 +153,26 @@ class ChatTests(unittest.TestCase):
         for status in ["approved", "excluded", "approved"]:
             self.assertEqual(self.review(1, note, status).status_code, 200)
             self.assertEqual(self.client.get("/chat").json[0]["status"], status)
+
+    @patch("app.ask")
+    def test_report_during_outage(self, ask):
+        import requests
+
+        ask.return_value = {"intent": "update", "reply": "Saved.", "facts": []}
+        for i, note in enumerate(
+            ["Mandya camp served 200 people.", "Mysuru distributed 150 kits.", "Excluded event."], 1
+        ):
+            self.send(note)
+            self.review(i, note, "excluded" if i == 3 else "approved")
+        ask.side_effect = requests.Timeout()
+        self.assertEqual(self.send("generate a report").status_code, 200)
+        report = self.client.get("/chat").json[-1]["reply"]
+        self.assertIn("Evidence only", report)
+        self.assertIn("200", report)
+        self.assertIn("150", report)
+        self.assertNotIn("Excluded event", report)
+        self.send("pdf")
+        pdf = PdfReader(io.BytesIO(self.client.get("/pdf/5").data))
+        self.assertEqual(len(pdf.pages), 1)
+        self.assertIn("Mandya", pdf.pages[0].extract_text())
+        self.assertIn("AI unavailable", pdf.pages[0].extract_text())

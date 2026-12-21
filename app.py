@@ -37,7 +37,7 @@ def ask(data, fields, system):
             raise requests.RequestException("Missing OpenRouter key")
         response = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
-            timeout=50,
+            timeout=25,
             headers={"Authorization": "Bearer " + token},
             json={
                 "models": ["z-ai/glm-5.3:free", "liquid/lfm-3-1.7b:free"],
@@ -184,6 +184,41 @@ def history():
     return result
 
 
+def evidence_report(title, sources):
+    notes = []
+    for key, text in sources.items():
+        if len(notes) == 32:
+            break
+        line = f"[{key}] " + " ".join(text.split())
+        if len(line) > 400:
+            line = line[:395].rsplit(" ", 1)[0] + " [...]"
+        notes.append(line)
+    sections = [
+        [
+            title + " · Evidence only",
+            "AI unavailable. This edition uses approved source text without AI analysis.",
+        ],
+        ["Approved records", *notes],
+        [
+            "Review before sharing",
+            "Records may overlap. Check the original sources before combining counts or claiming outcomes.",
+        ],
+    ]
+    while True:
+        sections[1] = [
+            "Approved records",
+            *notes,
+        ]
+        if len(notes) < len(sources):
+            sections[1].append(f"{len(sources) - len(notes)} more records available in Review.")
+        if len(notes) <= 1 or not isinstance(pdf_bytes(sections), str):
+            break
+        notes.pop()
+    if any("[...]" in line for line in notes):
+        sections[1][0] = "Approved records (excerpts)"
+    return sections
+
+
 def respond(rows, message, document, name):
     active = [r for r in rows if r["evidence"] and r["status"] != "excluded"]
     sources = {str(r["id"]): r["effective"] for r in active}
@@ -194,6 +229,14 @@ def respond(rows, message, document, name):
             "This would exceed 12,000 source characters. Start a new chat or shorten the input."
         )
     kind = message.lower().strip(" .!?")
+    if not document and kind in {"hi", "hello", "hey", "help"}:
+        return (
+            "",
+            "Hi! Send a field note or attach a register. Review the saved sources, then ask for a report or PDF.",
+            None,
+            None,
+            None,
+        )
     style = next((s for s in FORMATS if re.search(r"\b" + s + r"\b", kind)), None)
     if "this month" in kind:
         style = "monthly"
@@ -227,14 +270,20 @@ def respond(rows, message, document, name):
                      Use report or pdf only for requests to create those outputs.""",
         )
         kind = answer["intent"]
-        if message.lower().startswith("field note:"):
+        if message.lower().startswith("field note:") or (
+            kind in ("report", "pdf")
+            and not re.search(r"\b(report|pdf|export|summary)\b", message, re.I)
+            and (document or answer["facts"])
+        ):
             kind = "update"
         if kind == "report" and re.search(r"\bpdf\b", message, re.IGNORECASE):
             kind = "pdf"
         if kind == "update":
             evidence = (message + "\n" + evidence).strip()
         if kind in ("chat", "update"):
-            reply = clean_refs(answer["reply"], sources)
+            reply = clean_refs(answer["reply"].replace("[message]", ""), sources)
+            if kind == "update" and re.search(r"\b(?:scope|metric|quote|count):", reply, re.I):
+                reply = "I saved your update for review."
             if evidence and len(evidence) + sum(map(len, sources.values())) > LIMIT:
                 raise ValueError("This would exceed 12,000 source characters. Start a new chat.")
             if evidence and "?" not in reply:
@@ -276,27 +325,31 @@ def respond(rows, message, document, name):
         and kind == "pdf"
         and cached
         and previous["id"] > g.revised
-        and (not style or cached[0][0] == title)
+        and (not style or cached[0][0].removesuffix(" · Evidence only") == title)
     ):
         sections = cached
     else:
         headings = FORMATS[style or "programme"]
-        report = ask(
-            {"sources": sources, "format": title, "request": message},
-            dict.fromkeys(headings, TEXT),
-            GROUND
-            + """ Draft a one-page report for the stated audience. Each section under
-                     220 characters. Cite source keys BEFORE sentence punctuation like 'Reached 42 [1].'
-                     Never compute new figures or sum records. Never invent numbers or sources.
-                     Say when evidence is missing. Keep recommendations separate from findings.""",
-        )
-        sections = [[title]]
-        for h in headings:
-            value = report[h]
-            if not validate(value, sources):
-                value = "Withheld because the figures or citations could not be verified."
-            sections.append([h, value])
-        sections.append(["Approved sources", ", ".join("[" + k + "]" for k in sources)])
+        try:
+            report = ask(
+                {"sources": sources, "format": title, "request": message},
+                dict.fromkeys(headings, TEXT),
+                GROUND
+                + """ Draft a one-page report for the stated audience. Each section under
+                         220 characters. Cite source keys BEFORE sentence punctuation like 'Reached 42 [1].'
+                         Never compute new figures or sum records. Never invent numbers or sources.
+                         Say when evidence is missing. Keep recommendations separate from findings.""",
+            )
+            sections = [[title]]
+            for h in headings:
+                value = report[h]
+                if not validate(value, sources):
+                    value = "Withheld because the figures or citations could not be verified."
+                sections.append([h, value])
+        except (requests.RequestException, ValueError, KeyError, TypeError, IndexError):
+            sections = evidence_report(title, sources)
+        else:
+            sections.append(["Approved sources", ", ".join("[" + k + "]" for k in sources)])
     reply = "\n\n".join("\n".join(part) for part in sections)
     pdf = None
     if kind == "pdf":
